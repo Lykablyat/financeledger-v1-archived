@@ -27,6 +27,15 @@ export interface TranslationStrings {
   clearFilter: string;
   allSubcategories: string;
 
+  // Edit / Delete Transaction
+  editTxTitle: string;
+  editBtn: string;
+  saveChangesBtn: string;
+  deleteTxTitle: string;
+  deleteTxMessage: string;
+  deleteConfirmBtn: string;
+  txUpdatedBanner: string;
+
   // New Entry
   newEntryTitle: string;
   typeExpense: string;
@@ -182,6 +191,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     clearFilter: 'Clear',
     allSubcategories: 'All Subcategories',
 
+    editTxTitle: 'Edit Transaction',
+    editBtn: 'Edit',
+    saveChangesBtn: 'SAVE CHANGES',
+    deleteTxTitle: 'Delete Transaction?',
+    deleteTxMessage: 'Are you sure you want to delete this transaction from your ledger?',
+    deleteConfirmBtn: 'DELETE',
+    txUpdatedBanner: 'Transaction updated successfully!',
+
     newEntryTitle: 'New Entry',
     typeExpense: 'Expense',
     typeIncome: 'Income',
@@ -323,6 +340,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     noTransactionsSub: 'İlk gelir veya giderinizi eklemek için Yeni Kayıt sekmesine dokunun.',
     clearFilter: 'Temizle',
     allSubcategories: 'Tüm Alt Kategoriler',
+
+    editTxTitle: 'İşlemi Düzenle',
+    editBtn: 'Düzenle',
+    saveChangesBtn: 'DEĞİŞİKLİKLERİ KAYDET',
+    deleteTxTitle: 'İşlem Silinsin mi?',
+    deleteTxMessage: 'Bu işlemi kasanızdan silmek istediğinizden emin misiniz?',
+    deleteConfirmBtn: 'SİL',
+    txUpdatedBanner: 'İşlem başarıyla güncellendi!',
 
     newEntryTitle: 'Yeni Kayıt',
     typeExpense: 'Gider',

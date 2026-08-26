@@ -7,15 +7,17 @@ import { TRANSLATIONS } from '../constants/translations';
 import { CategoryIcon } from './CategoryIcon';
 import { formatCurrency } from '../utils/formatters';
 import { formatDisplayDate } from '../utils/dateUtils';
-import { Trash2, MapPin, Repeat } from 'lucide-react-native';
+import { Trash2, Edit3, MapPin, Repeat } from 'lucide-react-native';
 
 interface TransactionCardProps {
   transaction: Transaction;
+  onEdit?: (transaction: Transaction) => void;
   onDelete?: (id: string) => void;
 }
 
 export const TransactionCard: React.FC<TransactionCardProps> = ({
   transaction,
+  onEdit,
   onDelete,
 }) => {
   const { categories, paymentAccounts, locations, settings } = useFinanceStore();
@@ -167,15 +169,28 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
               {formatDisplayDate(transaction.date, settings.language)}
             </Text>
 
-            {onDelete && (
-              <TouchableOpacity
-                onPress={() => onDelete(transaction.id)}
-                style={styles.deleteButton}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Trash2 size={13} color={theme.textMuted} />
-              </TouchableOpacity>
-            )}
+            {/* Action Buttons: Edit and Delete */}
+            <View style={styles.actionButtonsRow}>
+              {onEdit && (
+                <TouchableOpacity
+                  onPress={() => onEdit(transaction)}
+                  style={styles.actionBtn}
+                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                >
+                  <Edit3 size={13} color={theme.textSecondary} />
+                </TouchableOpacity>
+              )}
+
+              {onDelete && (
+                <TouchableOpacity
+                  onPress={() => onDelete(transaction.id)}
+                  style={styles.actionBtn}
+                  hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                >
+                  <Trash2 size={13} color={theme.textMuted} />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
 
@@ -258,8 +273,13 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 10,
   },
-  deleteButton: {
-    padding: 2,
+  actionButtonsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  actionBtn: {
+    padding: 3,
   },
   noteText: {
     fontSize: 11,

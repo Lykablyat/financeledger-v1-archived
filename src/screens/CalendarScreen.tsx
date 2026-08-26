@@ -5,11 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  Alert,
 } from 'react-native';
+import { Transaction } from '../types/finance';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
 import { TRANSLATIONS } from '../constants/translations';
 import { TransactionCard } from '../components/TransactionCard';
+import { EditTransactionModal } from '../components/EditTransactionModal';
 import { formatCurrency } from '../utils/formatters';
 import { getTodayString, formatDisplayDate } from '../utils/dateUtils';
 import {
@@ -36,6 +39,7 @@ export const CalendarScreen: React.FC = () => {
   const [currentYear, setCurrentYear] = useState<number>(new Date().getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(new Date().getMonth()); // 0-indexed
   const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
   // Month navigation
   const handlePrevMonth = () => {
@@ -106,6 +110,23 @@ export const CalendarScreen: React.FC = () => {
       });
     });
   });
+
+  // Safe delete confirmation
+  const handleDeleteTransaction = (id: string) => {
+    Alert.alert(
+      t.deleteTxTitle,
+      t.deleteTxMessage,
+      [
+        { text: t.cancelBtn, style: 'cancel' },
+        {
+          text: t.deleteConfirmBtn,
+          style: 'destructive',
+          onPress: () => deleteTransaction(id),
+        },
+      ],
+      { cancelable: true }
+    );
+  };
 
   // Selected date data
   const selectedDayTransactions = transactionsByDate[selectedDate] || [];
@@ -332,12 +353,20 @@ export const CalendarScreen: React.FC = () => {
               <TransactionCard
                 key={tx.id}
                 transaction={tx}
-                onDelete={deleteTransaction}
+                onEdit={(t) => setEditingTransaction(t)}
+                onDelete={handleDeleteTransaction}
               />
             ))}
           </View>
         ) : null}
       </View>
+
+      {/* Edit Transaction Modal */}
+      <EditTransactionModal
+        visible={!!editingTransaction}
+        transaction={editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+      />
 
       <View style={{ height: 100 }} />
     </ScrollView>

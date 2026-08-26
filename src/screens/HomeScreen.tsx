@@ -6,13 +6,16 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Alert,
 } from 'react-native';
+import { Transaction } from '../types/finance';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
 import { TRANSLATIONS } from '../constants/translations';
 import { StatCard } from '../components/StatCard';
 import { TransactionCard } from '../components/TransactionCard';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { EditTransactionModal } from '../components/EditTransactionModal';
 import {
   Search,
   Receipt,
@@ -45,6 +48,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string | null>(null);
   const [selectedSubcategoryFilter, setSelectedSubcategoryFilter] = useState<string | null>(null);
   const [selectedLocationFilter, setSelectedLocationFilter] = useState<string | null>(null);
+
+  // Edit transaction modal state
+  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 
   // Month transactions including recurring salary projections
   const monthTransactions = getProjectedTransactionsForMonth(currentMonthYear);
@@ -90,6 +96,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setActiveFilter(tab);
     setSelectedCategoryFilter(null);
     setSelectedSubcategoryFilter(null);
+  };
+
+  // Safe delete confirmation
+  const handleDeleteTransaction = (id: string) => {
+    Alert.alert(
+      t.deleteTxTitle,
+      t.deleteTxMessage,
+      [
+        { text: t.cancelBtn, style: 'cancel' },
+        {
+          text: t.deleteConfirmBtn,
+          style: 'destructive',
+          onPress: () => deleteTransaction(id),
+        },
+      ],
+      { cancelable: true }
+    );
   };
 
   // Filtered transactions for the current month
@@ -337,11 +360,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <TransactionCard
               key={tx.id}
               transaction={tx}
-              onDelete={deleteTransaction}
+              onEdit={(t) => setEditingTransaction(t)}
+              onDelete={handleDeleteTransaction}
             />
           ))}
         </View>
       )}
+
+      {/* Edit Transaction Modal */}
+      <EditTransactionModal
+        visible={!!editingTransaction}
+        transaction={editingTransaction}
+        onClose={() => setEditingTransaction(null)}
+      />
 
       {/* Bottom Padding */}
       <View style={{ height: 100 }} />
