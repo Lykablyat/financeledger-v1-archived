@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
+import { TRANSLATIONS } from '../constants/translations';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { parseQuickExpenseInput } from '../services/quickParser';
 import { formatCurrency } from '../utils/formatters';
@@ -32,6 +33,7 @@ export const NewEntryScreen: React.FC = () => {
   } = useFinanceStore();
 
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
 
   const [mode, setMode] = useState<EntryMode>('expense');
   const [amount, setAmount] = useState<string>('');
@@ -99,12 +101,12 @@ export const NewEntryScreen: React.FC = () => {
       )
     : null;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (isQuick) {
       if (!parsed || !parsed.amount || parsed.amount <= 0) return;
 
       if (parsed.installmentsCount && parsed.installmentsCount > 1 && parsed.type === 'expense') {
-        await addFinancedExpense({
+        addFinancedExpense({
           title: parsed.note || 'Quick Financed Expense',
           totalAmount: parsed.amount,
           totalInstallments: parsed.installmentsCount,
@@ -112,11 +114,11 @@ export const NewEntryScreen: React.FC = () => {
           categoryId: parsed.categoryId,
           subcategoryId: parsed.subcategoryId,
           paymentAccountId: parsed.paymentAccountId,
-          notes: `Quick input: ${parsed.rawText}`,
+          notes: `Quick: ${parsed.rawText}`,
         });
-        setSuccessBanner(`Logged Financed: ${formatCurrency(parsed.amount, settings.currency)} (${parsed.installmentsCount}x)`);
+        setSuccessBanner(`${t.financingSavedBanner} (${formatCurrency(parsed.amount, settings.currency)})`);
       } else {
-        await addTransaction({
+        addTransaction({
           type: parsed.type,
           amount: parsed.amount,
           categoryId: parsed.categoryId,
@@ -125,7 +127,7 @@ export const NewEntryScreen: React.FC = () => {
           date: getTodayString(),
           note: parsed.note,
         });
-        setSuccessBanner(`Logged ${parsed.type === 'income' ? '+' : '-'}${formatCurrency(parsed.amount, settings.currency)}`);
+        setSuccessBanner(`${t.txSavedBanner} (${formatCurrency(parsed.amount, settings.currency)})`);
       }
 
       setQuickText('');
@@ -136,7 +138,7 @@ export const NewEntryScreen: React.FC = () => {
     if (numAmount <= 0) return;
 
     if (isFinanced) {
-      await addFinancedExpense({
+      addFinancedExpense({
         title: note.trim() || activeCategory?.name || 'Financed Expense',
         totalAmount: numAmount,
         totalInstallments: installmentsCount,
@@ -146,9 +148,9 @@ export const NewEntryScreen: React.FC = () => {
         paymentAccountId: selectedAccountId,
         notes: note.trim() || undefined,
       });
-      setSuccessBanner(`Financed Created: ${formatCurrency(numAmount, settings.currency)} (${installmentsCount} mo)`);
+      setSuccessBanner(`${t.financingSavedBanner} (${formatCurrency(numAmount, settings.currency)})`);
     } else {
-      await addTransaction({
+      addTransaction({
         type: isIncome ? 'income' : 'expense',
         amount: numAmount,
         categoryId: selectedCategoryId,
@@ -157,7 +159,7 @@ export const NewEntryScreen: React.FC = () => {
         date,
         note: note.trim() || undefined,
       });
-      setSuccessBanner(`Saved ${isIncome ? '+' : '-'}${formatCurrency(numAmount, settings.currency)}`);
+      setSuccessBanner(`${t.txSavedBanner} (${formatCurrency(numAmount, settings.currency)})`);
     }
 
     // Reset inputs for next entry
@@ -181,7 +183,7 @@ export const NewEntryScreen: React.FC = () => {
         {/* Screen Title */}
         <View style={styles.titleSection}>
           <Text style={[styles.mainHeading, { color: theme.textPrimary }]}>
-            New Entry
+            {t.newEntryTitle}
           </Text>
         </View>
 
@@ -210,7 +212,7 @@ export const NewEntryScreen: React.FC = () => {
                 { color: mode === 'expense' ? theme.accent : theme.textSecondary, fontWeight: mode === 'expense' ? '800' : '600' },
               ]}
             >
-              Expense
+              {t.typeExpense}
             </Text>
           </TouchableOpacity>
 
@@ -227,7 +229,7 @@ export const NewEntryScreen: React.FC = () => {
                 { color: mode === 'income' ? theme.textPrimary : theme.textSecondary, fontWeight: mode === 'income' ? '800' : '600' },
               ]}
             >
-              Income
+              {t.typeIncome}
             </Text>
           </TouchableOpacity>
 
@@ -244,7 +246,7 @@ export const NewEntryScreen: React.FC = () => {
                 { color: mode === 'financed' ? theme.accent : theme.textSecondary, fontWeight: mode === 'financed' ? '800' : '600' },
               ]}
             >
-              Financed
+              {t.typeFinanced}
             </Text>
           </TouchableOpacity>
 
@@ -261,7 +263,7 @@ export const NewEntryScreen: React.FC = () => {
                 { color: mode === 'quick' ? theme.accent : theme.textSecondary, fontWeight: mode === 'quick' ? '800' : '600' },
               ]}
             >
-              ⚡ Quick
+              ⚡ {t.typeQuick}
             </Text>
           </TouchableOpacity>
         </View>
@@ -270,14 +272,14 @@ export const NewEntryScreen: React.FC = () => {
         {isQuick ? (
           <View style={styles.quickModeContainer}>
             <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-              Natural Language Input
+              {t.quickTitle}
             </Text>
             <View style={[styles.quickInputBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
               <TextInput
                 style={[styles.quickTextInput, { color: theme.textPrimary }]}
                 value={quickText}
                 onChangeText={setQuickText}
-                placeholder="e.g. coffee 150 or laptop 24000 6x"
+                placeholder={t.quickPlaceholder}
                 placeholderTextColor={theme.textMuted}
                 autoFocus
               />
@@ -288,7 +290,7 @@ export const NewEntryScreen: React.FC = () => {
               <View style={[styles.parsedPreviewCard, { backgroundColor: theme.card, borderColor: theme.accent }]}>
                 <View style={styles.parsedHeader}>
                   <Text style={[styles.parsedTitle, { color: theme.textSecondary }]}>
-                    Parsed Entry:
+                    {t.quickParsedSuccess}
                   </Text>
                   <Text style={[styles.parsedAmount, { color: theme.accent }]}>
                     {parsed.type === 'income' ? '+' : '-'}
@@ -298,11 +300,11 @@ export const NewEntryScreen: React.FC = () => {
 
                 <View style={styles.parsedDetails}>
                   <Text style={[styles.parsedDetailText, { color: theme.textPrimary }]}>
-                    Category: {categories.find((c) => c.id === parsed.categoryId)?.name || 'Food'}
+                    {t.categoryLabel}: {categories.find((c) => c.id === parsed.categoryId)?.name || 'Food'}
                   </Text>
                   {parsed.installmentsCount && (
                     <Text style={[styles.parsedDetailText, { color: theme.accent, fontWeight: '700' }]}>
-                      Installments: {parsed.installmentsCount}x months
+                      {t.installmentsLabel}: {parsed.installmentsCount}x
                     </Text>
                   )}
                 </View>
@@ -310,10 +312,13 @@ export const NewEntryScreen: React.FC = () => {
             ) : (
               <View style={[styles.quickExamplesBox, { backgroundColor: theme.cardLight, borderColor: theme.cardBorder }]}>
                 <Text style={[styles.quickExTitle, { color: theme.textSecondary }]}>
-                  Example shortcuts (tap to test):
+                  {settings.language === 'tr' ? 'Örnek kısayollar (dokunarak deneyin):' : 'Example shortcuts (tap to test):'}
                 </Text>
                 <View style={styles.exChipsRow}>
-                  {['coffee 120', 'groceries 850 card', 'gas 1200 cash', 'salary 48000', 'phone 18000 6x'].map((ex) => (
+                  {(settings.language === 'tr'
+                    ? ['kahve 120 kart', 'market 850 nakit', 'benzin 1500', 'maaş 55000', 'telefon 24000 6x']
+                    : ['coffee 120', 'groceries 850 card', 'gas 1200 cash', 'salary 48000', 'phone 18000 6x']
+                  ).map((ex) => (
                     <TouchableOpacity
                       key={ex}
                       style={[styles.exChip, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
@@ -331,7 +336,7 @@ export const NewEntryScreen: React.FC = () => {
           <View>
             {/* Amount Box */}
             <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-              {isFinanced ? 'Total Financed Amount' : 'Amount'}
+              {isFinanced ? t.totalAmountLabel : t.amountLabel}
             </Text>
             <View style={[styles.amountCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
               <Text style={[styles.currencyPrefix, { color: isIncome ? theme.textPrimary : theme.accent }]}>
@@ -344,7 +349,7 @@ export const NewEntryScreen: React.FC = () => {
                 ]}
                 value={amount}
                 onChangeText={setAmount}
-                placeholder="0.00"
+                placeholder={t.amountPlaceholder}
                 placeholderTextColor={theme.textMuted}
                 keyboardType="numeric"
               />
@@ -370,7 +375,7 @@ export const NewEntryScreen: React.FC = () => {
             {isFinanced && (
               <View style={styles.sectionMargin}>
                 <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                  Number of Installments
+                  {t.installmentsLabel}
                 </Text>
                 <View style={styles.installmentsRow}>
                   {[2, 3, 6, 9, 12, 18, 24].map((count) => (
@@ -399,7 +404,7 @@ export const NewEntryScreen: React.FC = () => {
                 {numAmount > 0 && (
                   <View style={[styles.financedCalcCard, { backgroundColor: theme.cardLight, borderColor: theme.accent }]}>
                     <Text style={[styles.financedCalcText, { color: theme.textPrimary }]}>
-                      Monthly: <Text style={{ color: theme.accent, fontWeight: '800' }}>{formatCurrency(monthlyInstallment, settings.currency)} / mo</Text> for {installmentsCount} months
+                      {t.monthlyAmountLabel}: <Text style={{ color: theme.accent, fontWeight: '800' }}>{formatCurrency(monthlyInstallment, settings.currency)}</Text> ({installmentsCount} {t.installmentCountSuffix})
                     </Text>
                   </View>
                 )}
@@ -408,7 +413,7 @@ export const NewEntryScreen: React.FC = () => {
 
             {/* Category Selector */}
             <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 8 }]}>
-              Category
+              {t.categoryLabel}
             </Text>
             <View style={styles.categoryGrid}>
               {availableCategories.map((cat) => {
@@ -452,7 +457,7 @@ export const NewEntryScreen: React.FC = () => {
             {activeCategory && activeCategory.subcategories && activeCategory.subcategories.length > 0 && (
               <View style={styles.sectionMargin}>
                 <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
-                  Subcategory
+                  {t.subcategoryLabel}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subcatRow}>
                   {activeCategory.subcategories.map((sub) => {
@@ -486,7 +491,7 @@ export const NewEntryScreen: React.FC = () => {
 
             {/* Payment Account */}
             <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 8 }]}>
-              Account / Payment Method
+              {t.paymentMethodLabel}
             </Text>
             <View style={styles.accountsRow}>
               {paymentAccounts.map((acc) => {
@@ -536,7 +541,7 @@ export const NewEntryScreen: React.FC = () => {
                   style={[styles.metaInput, { color: theme.textPrimary }]}
                   value={note}
                   onChangeText={setNote}
-                  placeholder="Note (optional)"
+                  placeholder={t.notePlaceholder}
                   placeholderTextColor={theme.textMuted}
                 />
               </View>
@@ -572,13 +577,13 @@ export const NewEntryScreen: React.FC = () => {
           >
             {isQuick
               ? parsed && parsed.amount && parsed.amount > 0
-                ? `Save Entry (${formatCurrency(parsed.amount, settings.currency)})`
-                : 'Enter text to parse'
+                ? `${t.saveTransactionBtn} (${formatCurrency(parsed.amount, settings.currency)})`
+                : t.parseAndFillBtn
               : numAmount > 0
               ? isFinanced
-                ? `Create Financed Plan (${formatCurrency(numAmount, settings.currency)})`
-                : `Save ${isIncome ? 'Income' : 'Expense'} (${formatCurrency(numAmount, settings.currency)})`
-              : 'Enter an amount'}
+                ? `${t.saveFinancingBtn} (${formatCurrency(numAmount, settings.currency)})`
+                : `${t.saveTransactionBtn} (${formatCurrency(numAmount, settings.currency)})`
+              : t.saveTransactionBtn}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -604,10 +609,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '900',
     letterSpacing: -0.5,
-  },
-  subHeading: {
-    fontSize: 12,
-    marginTop: 1,
   },
   successBox: {
     flexDirection: 'row',
@@ -701,41 +702,42 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   financedCalcCard: {
-    padding: 8,
-    borderRadius: 6,
+    padding: 10,
+    borderRadius: 8,
     borderWidth: 1,
-    alignItems: 'center',
+    marginTop: 4,
   },
   financedCalcText: {
     fontSize: 12,
-    fontWeight: '600',
+    textAlign: 'center',
   },
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
+    gap: 6,
     marginBottom: 10,
   },
   categoryCard: {
-    flexDirection: 'row',
+    width: '31.8%',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 8,
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    gap: 5,
+    gap: 4,
   },
   catNameText: {
     fontSize: 11,
+    textAlign: 'center',
   },
   subcatRow: {
     flexDirection: 'row',
   },
   subcatChip: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 6,
     borderWidth: 1,
-    marginRight: 5,
+    marginRight: 6,
   },
   subcatChipText: {
     fontSize: 11,
@@ -743,79 +745,78 @@ const styles = StyleSheet.create({
   accountsRow: {
     flexDirection: 'row',
     gap: 6,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   accChip: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
     paddingVertical: 8,
     borderRadius: 8,
-    borderWidth: 1,
-    gap: 4,
   },
   accChipText: {
     fontSize: 11,
   },
   metaRow: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 8,
     marginBottom: 14,
   },
   metaInputWrap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    gap: 6,
+    height: 40,
     borderRadius: 8,
     borderWidth: 1,
-    height: 38,
-    gap: 5,
+    paddingHorizontal: 10,
   },
   metaInput: {
     flex: 1,
     fontSize: 12,
+    fontWeight: '600',
   },
   saveButton: {
-    paddingVertical: 13,
+    height: 48,
     borderRadius: 10,
+    justifyContent: 'center',
     alignItems: 'center',
     marginTop: 4,
-    marginBottom: 20,
   },
   saveButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '900',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   quickModeContainer: {
-    marginBottom: 16,
+    gap: 10,
   },
   quickInputBox: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
     borderRadius: 10,
-    borderWidth: 1.5,
-    marginBottom: 10,
+    borderWidth: 1,
+    padding: 12,
   },
   quickTextInput: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14,
+    minHeight: 50,
   },
   parsedPreviewCard: {
     padding: 12,
     borderRadius: 10,
-    borderWidth: 1.5,
-    marginBottom: 10,
+    borderWidth: 1,
+    gap: 6,
   },
   parsedHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
   },
   parsedTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   parsedAmount: {
@@ -823,25 +824,27 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   parsedDetails: {
-    gap: 3,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
   },
   parsedDetailText: {
-    fontSize: 11,
+    fontSize: 12,
   },
   quickExamplesBox: {
-    padding: 10,
+    padding: 12,
     borderRadius: 10,
     borderWidth: 1,
+    gap: 8,
   },
   quickExTitle: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '700',
-    marginBottom: 6,
   },
   exChipsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 5,
+    gap: 6,
   },
   exChip: {
     paddingHorizontal: 8,

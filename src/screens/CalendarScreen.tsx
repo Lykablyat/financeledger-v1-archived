@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
+import { TRANSLATIONS } from '../constants/translations';
 import { TransactionCard } from '../components/TransactionCard';
 import { formatCurrency } from '../utils/formatters';
 import { getTodayString, formatDisplayDate } from '../utils/dateUtils';
@@ -29,6 +30,7 @@ export const CalendarScreen: React.FC = () => {
   } = useFinanceStore();
 
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
   const today = getTodayString();
 
   const [currentYear, setCurrentYear] = useState<number>(new Date().getFullYear());
@@ -55,7 +57,8 @@ export const CalendarScreen: React.FC = () => {
   };
 
   const monthDate = new Date(currentYear, currentMonth, 1);
-  const monthName = monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const locale = settings.language === 'tr' ? 'tr-TR' : 'en-US';
+  const monthName = monthDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
   // Compute days in month and starting day offset (Mon-Sun)
   const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // Monday = 0
@@ -106,14 +109,16 @@ export const CalendarScreen: React.FC = () => {
   const selectedDayInstallments = installmentsByDate[selectedDate] || [];
 
   const dayTotalIncome = selectedDayTransactions
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.type === 'income')
+    .reduce((sum, tx) => sum + tx.amount, 0);
 
   const dayTotalExpense = selectedDayTransactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount, 0);
 
-  const daysOfWeek = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const daysOfWeek = settings.language === 'tr'
+    ? ['P', 'S', 'Ç', 'P', 'C', 'C', 'P']
+    : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   return (
     <ScrollView style={[styles.container, { backgroundColor: theme.bg }]} showsVerticalScrollIndicator={false}>
@@ -164,8 +169,8 @@ export const CalendarScreen: React.FC = () => {
             const isSelected = dateStr === selectedDate;
 
             const dayTx = transactionsByDate[dateStr] || [];
-            const hasIncome = dayTx.some((t) => t.type === 'income');
-            const hasExpense = dayTx.some((t) => t.type === 'expense');
+            const hasIncome = dayTx.some((tx) => tx.type === 'income');
+            const hasExpense = dayTx.some((tx) => tx.type === 'expense');
             const dayInst = installmentsByDate[dateStr] || [];
             const hasInstallment = dayInst.length > 0;
 
@@ -224,11 +229,11 @@ export const CalendarScreen: React.FC = () => {
         <View style={[styles.legendRow, { borderTopColor: theme.cardBorder }]}>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: theme.textPrimary }]} />
-            <Text style={[styles.legendText, { color: theme.textSecondary }]}>Income</Text>
+            <Text style={[styles.legendText, { color: theme.textSecondary }]}>{t.income}</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: theme.expense }]} />
-            <Text style={[styles.legendText, { color: theme.textSecondary }]}>Expense / Due</Text>
+            <Text style={[styles.legendText, { color: theme.textSecondary }]}>{t.expenses} / {t.typeFinanced}</Text>
           </View>
         </View>
       </View>
@@ -242,72 +247,68 @@ export const CalendarScreen: React.FC = () => {
           <Text style={[styles.selectedDateSummary, { color: theme.textSecondary }]}>
             {dayTotalIncome > 0 && `+${formatCurrency(dayTotalIncome, settings.currency)}  `}
             {dayTotalExpense > 0 && `-${formatCurrency(dayTotalExpense, settings.currency)}  `}
-            {dayTotalIncome === 0 && dayTotalExpense === 0 && 'No activity recorded'}
+            {dayTotalIncome === 0 && dayTotalExpense === 0 && (settings.language === 'tr' ? 'İşlem yok' : 'No activity')}
           </Text>
         </View>
 
         {/* Scheduled Financed Installments Due on this day */}
         {selectedDayInstallments.length > 0 && (
-          <View style={styles.installmentSection}>
-            <Text style={[styles.installmentSectionTitle, { color: theme.accent }]}>
-              Installments Due
+          <View style={styles.installmentsSection}>
+            <Text style={[styles.sectionTitle, { color: theme.accent }]}>
+              {t.installmentsDue}
             </Text>
 
-            {selectedDayInstallments.map((item) => (
+            {selectedDayInstallments.map((inst) => (
               <View
-                key={item.installmentId}
+                key={inst.installmentId}
                 style={[
                   styles.installmentCard,
                   {
                     backgroundColor: theme.card,
-                    borderColor: item.isPaid ? theme.cardBorder : theme.expenseBorder,
+                    borderColor: inst.isPaid ? theme.cardBorder : theme.expenseBorder,
                   },
                 ]}
               >
-                <View style={styles.installmentCardLeft}>
-                  {item.isPaid ? (
-                    <CheckCircle2 size={16} color={theme.textSecondary} />
+                <View style={styles.instLeft}>
+                  {inst.isPaid ? (
+                    <CheckCircle2 size={18} color={theme.accent} />
                   ) : (
-                    <AlertCircle size={16} color={theme.accent} />
+                    <AlertCircle size={18} color={theme.expense} />
                   )}
-
                   <View>
                     <Text style={[styles.instTitle, { color: theme.textPrimary }]}>
-                      {item.financedTitle}
+                      {inst.financedTitle}
                     </Text>
-                    <Text style={[styles.instSubtitle, { color: theme.textMuted }]}>
-                      Installment {item.installmentNumber}/{item.totalInstallments} • {item.isPaid ? 'Paid' : 'Pending'}
+                    <Text style={[styles.instSub, { color: theme.textSecondary }]}>
+                      {settings.language === 'tr' ? 'Taksit' : 'Installment'} {inst.installmentNumber}/{inst.totalInstallments} • {inst.isPaid ? t.paidBadge : t.pendingBadge}
                     </Text>
                   </View>
                 </View>
 
-                <View style={styles.installmentCardRight}>
+                <View style={styles.instRight}>
                   <Text style={[styles.instAmount, { color: theme.textPrimary }]}>
-                    {formatCurrency(item.amount, settings.currency)}
+                    {formatCurrency(inst.amount, settings.currency)}
                   </Text>
-
                   <TouchableOpacity
                     style={[
                       styles.payToggleBtn,
-                      {
-                        backgroundColor: item.isPaid ? theme.cardLight : theme.accent,
-                        borderColor: item.isPaid ? theme.cardBorder : theme.accent,
-                        borderWidth: 1,
-                      },
+                      inst.isPaid
+                        ? { backgroundColor: theme.cardLight, borderColor: theme.cardBorder }
+                        : { backgroundColor: theme.accent, borderColor: theme.accent },
                     ]}
                     onPress={() =>
-                      item.isPaid
-                        ? unpayInstallment(item.installmentId)
-                        : payInstallment(item.installmentId)
+                      inst.isPaid
+                        ? unpayInstallment(inst.installmentId)
+                        : payInstallment(inst.installmentId)
                     }
                   >
                     <Text
                       style={[
-                        styles.payToggleText,
-                        { color: item.isPaid ? theme.textPrimary : '#FFFFFF' },
+                        styles.payToggleBtnText,
+                        { color: inst.isPaid ? theme.textSecondary : '#FFFFFF' },
                       ]}
                     >
-                      {item.isPaid ? 'Unpay' : 'Pay'}
+                      {inst.isPaid ? t.paidBadge : t.payBtn}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -316,26 +317,26 @@ export const CalendarScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Transactions list */}
-        {selectedDayTransactions.length > 0 ? (
-          <View style={styles.txList}>
-            {selectedDayTransactions.map((tx) => (
+        {/* Transactions for this Day */}
+        <View style={styles.transactionsSection}>
+          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+            {t.transactionsHeader} ({selectedDayTransactions.length})
+          </Text>
+
+          {selectedDayTransactions.length > 0 ? (
+            selectedDayTransactions.map((tx) => (
               <TransactionCard
                 key={tx.id}
                 transaction={tx}
                 onDelete={deleteTransaction}
               />
-            ))}
-          </View>
-        ) : (
-          selectedDayInstallments.length === 0 && (
-            <View style={[styles.emptyDayBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-              <Text style={[styles.emptyDayText, { color: theme.textMuted }]}>
-                No transactions recorded on this date.
-              </Text>
-            </View>
-          )
-        )}
+            ))
+          ) : (
+            <Text style={[styles.emptyDayText, { color: theme.textMuted }]}>
+              {settings.language === 'tr' ? 'Bu güne ait işlem kaydı yok.' : 'No transactions recorded on this date.'}
+            </Text>
+          )}
+        </View>
       </View>
     </ScrollView>
   );
@@ -347,10 +348,10 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   calendarCard: {
-    padding: 16,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
-    marginBottom: 14,
+    padding: 16,
+    marginBottom: 16,
   },
   headerRow: {
     flexDirection: 'row',
@@ -361,14 +362,14 @@ const styles = StyleSheet.create({
   arrowBtn: {
     width: 32,
     height: 32,
-    borderRadius: 6,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
   },
   monthTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '900',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   weekDayText: {
-    width: 36,
+    width: 38,
     textAlign: 'center',
     fontSize: 12,
     fontWeight: '700',
@@ -386,14 +387,12 @@ const styles = StyleSheet.create({
   daysGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-around',
   },
   dayCell: {
-    width: 40,
+    width: '14.28%',
     height: 42,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 4,
     position: 'relative',
   },
   dayNumberText: {
@@ -401,9 +400,9 @@ const styles = StyleSheet.create({
   },
   dotsRow: {
     flexDirection: 'row',
+    gap: 3,
     position: 'absolute',
     bottom: 4,
-    gap: 3,
   },
   dot: {
     width: 4,
@@ -413,15 +412,15 @@ const styles = StyleSheet.create({
   legendRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    paddingTop: 10,
+    gap: 16,
+    paddingTop: 12,
     marginTop: 8,
     borderTopWidth: 1,
-    gap: 16,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   legendText: {
     fontSize: 11,
@@ -429,9 +428,10 @@ const styles = StyleSheet.create({
   },
   detailsContainer: {
     paddingBottom: 40,
+    gap: 14,
   },
   selectedDateHeader: {
-    marginBottom: 10,
+    marginBottom: 2,
   },
   selectedDateTitle: {
     fontSize: 16,
@@ -439,70 +439,64 @@ const styles = StyleSheet.create({
   },
   selectedDateSummary: {
     fontSize: 12,
-    marginTop: 2,
     fontWeight: '600',
+    marginTop: 2,
   },
-  installmentSection: {
-    marginBottom: 12,
+  installmentsSection: {
+    gap: 8,
   },
-  installmentSectionTitle: {
-    fontSize: 12,
+  sectionTitle: {
+    fontSize: 11,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 6,
   },
   installmentCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 10,
-    borderRadius: 8,
+    padding: 12,
+    borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 6,
   },
-  installmentCardLeft: {
+  instLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     flex: 1,
   },
   instTitle: {
     fontSize: 13,
     fontWeight: '700',
   },
-  instSubtitle: {
+  instSub: {
     fontSize: 11,
     marginTop: 1,
   },
-  installmentCardRight: {
+  instRight: {
     alignItems: 'flex-end',
     gap: 4,
   },
   instAmount: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '800',
   },
   payToggleBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
   },
-  payToggleText: {
+  payToggleBtnText: {
     fontSize: 10,
     fontWeight: '800',
-    textTransform: 'uppercase',
   },
-  txList: {
-    marginTop: 2,
-  },
-  emptyDayBox: {
-    padding: 20,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
+  transactionsSection: {
+    gap: 8,
   },
   emptyDayText: {
     fontSize: 12,
+    fontStyle: 'italic',
+    paddingVertical: 8,
   },
 });

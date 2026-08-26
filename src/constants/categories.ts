@@ -214,10 +214,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   currency: {
     code: 'TRY',
     symbol: '₺',
-    name: 'Turkish Lira',
+    name: 'Turkish Lira (₺)',
     placement: 'after',
   },
   theme: 'light', // Primary default
+  language: 'en',
+  hasCompletedOnboarding: false,
   defaultPaymentAccountId: 'acc-credit',
   soundEnabled: true,
   hapticsEnabled: true,

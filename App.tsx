@@ -17,6 +17,7 @@ import { NewEntryScreen } from './src/screens/NewEntryScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { BudgetScreen } from './src/screens/BudgetScreen';
 import { SettingsModal } from './src/components/SettingsModal';
+import { OnboardingModal } from './src/components/OnboardingModal';
 import { getTodayString } from './src/utils/dateUtils';
 
 // Silence warning box popups in debug builds
@@ -24,7 +25,7 @@ LogBox.ignoreAllLogs(true);
 
 export default function App() {
   const { init, isLoading, settings } = useFinanceStore();
-  const theme = THEME[settings.theme];
+  const theme = THEME[settings.theme || 'light'];
 
   const today = getTodayString();
   const currentMonthYear = today.substring(0, 7);
@@ -54,7 +55,7 @@ export default function App() {
       />
 
       <View style={styles.mobileShell}>
-        {/* Top Header - Single clean brand bar & settings gear */}
+        {/* Top Header - Brand, Profile Toggle & Settings */}
         <Header onOpenSettings={() => setSettingsModalVisible(true)} />
 
         {/* Tab Screens */}
@@ -79,6 +80,9 @@ export default function App() {
         {/* Bottom Navigation */}
         <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
       </View>
+
+      {/* First-Time Launch Onboarding Setup */}
+      <OnboardingModal visible={!settings.hasCompletedOnboarding} />
 
       {/* Settings Modal */}
       <SettingsModal

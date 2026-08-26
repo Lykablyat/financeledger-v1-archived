@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { THEME } from '../constants/theme';
 import { useFinanceStore } from '../store/useFinanceStore';
+import { TRANSLATIONS } from '../constants/translations';
 import { formatCurrency } from '../utils/formatters';
 import { TrendingUp, TrendingDown, Layers } from 'lucide-react-native';
 
@@ -20,6 +21,7 @@ export const StatCard: React.FC<StatCardProps> = ({
 }) => {
   const { settings } = useFinanceStore();
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
   const netBalance = totalIncome - totalExpense;
 
   return (
@@ -30,7 +32,7 @@ export const StatCard: React.FC<StatCardProps> = ({
           <Text style={[styles.periodLabel, { color: theme.textSecondary }]}>
             {monthName}
           </Text>
-          <Text style={[styles.balanceLabel, { color: theme.textMuted }]}>Net Balance</Text>
+          <Text style={[styles.balanceLabel, { color: theme.textMuted }]}>{t.netBalance}</Text>
         </View>
         <View
           style={[
@@ -47,7 +49,7 @@ export const StatCard: React.FC<StatCardProps> = ({
               { color: netBalance >= 0 ? theme.textPrimary : theme.expense },
             ]}
           >
-            {netBalance >= 0 ? 'Surplus' : 'Deficit'}
+            {netBalance >= 0 ? t.surplus : t.deficit}
           </Text>
         </View>
       </View>
@@ -68,7 +70,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
             <TrendingUp size={14} color={theme.textPrimary} />
-            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>Income</Text>
+            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.income}</Text>
           </View>
           <Text style={[styles.statValue, { color: theme.textPrimary }]}>
             +{formatCurrency(totalIncome, settings.currency, false)}
@@ -79,7 +81,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
             <TrendingDown size={14} color={theme.expense} />
-            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>Expenses</Text>
+            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.expenses}</Text>
           </View>
           <Text style={[styles.statValue, { color: theme.expense }]}>
             -{formatCurrency(totalExpense, settings.currency, false)}
@@ -90,7 +92,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
             <Layers size={14} color={theme.textSecondary} />
-            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>Financed</Text>
+            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.financed}</Text>
           </View>
           <Text style={[styles.statValue, { color: theme.accent }]}>
             {formatCurrency(remainingFinancedDebt, settings.currency, false)}

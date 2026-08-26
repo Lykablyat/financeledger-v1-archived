@@ -87,9 +87,25 @@ export interface CurrencyConfig {
   placement: 'before' | 'after';
 }
 
+export interface Profile {
+  id: string;
+  name: string;
+  icon: string;
+  isDefault?: boolean;
+  createdAt: number;
+}
+
+export interface ProfileData {
+  transactions: Transaction[];
+  financedExpenses: FinancedExpense[];
+  budgets: Budget[];
+}
+
 export interface AppSettings {
   currency: CurrencyConfig;
   theme: 'dark' | 'light';
+  language: 'en' | 'tr';
+  hasCompletedOnboarding: boolean;
   defaultPaymentAccountId: string;
   soundEnabled: boolean;
   hapticsEnabled: boolean;
@@ -98,10 +114,10 @@ export interface AppSettings {
 export interface FinanceDataSnapshot {
   version: number;
   timestamp: number;
-  transactions: Transaction[];
-  financedExpenses: FinancedExpense[];
+  profiles: Profile[];
+  activeProfileId: string;
+  profileData: Record<string, ProfileData>;
   categories: Category[];
   paymentAccounts: PaymentAccount[];
-  budgets: Budget[];
   settings: AppSettings;
 }

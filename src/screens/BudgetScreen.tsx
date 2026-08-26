@@ -2,11 +2,13 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
+import { TRANSLATIONS } from '../constants/translations';
 import { Target, Clock } from 'lucide-react-native';
 
 export const BudgetScreen: React.FC = () => {
   const { settings } = useFinanceStore();
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
@@ -16,16 +18,16 @@ export const BudgetScreen: React.FC = () => {
         </View>
 
         <Text style={[styles.title, { color: theme.textPrimary }]}>
-          Budgeting
+          {t.budgetTitle}
         </Text>
 
         <View style={[styles.badge, { backgroundColor: theme.expenseBg, borderColor: theme.expenseBorder }]}>
           <Clock size={12} color={theme.accent} />
-          <Text style={[styles.badgeText, { color: theme.accent }]}>TBD — Under Development</Text>
+          <Text style={[styles.badgeText, { color: theme.accent }]}>{t.budgetTbdBadge}</Text>
         </View>
 
         <Text style={[styles.description, { color: theme.textSecondary }]}>
-          Budget planning and category limit features are currently being refined and will be available in an upcoming update.
+          {t.budgetTbdDesc}
         </Text>
       </View>
     </View>

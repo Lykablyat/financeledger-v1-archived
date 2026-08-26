@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { THEME } from '../constants/theme';
 import { useFinanceStore } from '../store/useFinanceStore';
+import { TRANSLATIONS } from '../constants/translations';
 import { LayoutDashboard, PlusCircle, Calendar, Target } from 'lucide-react-native';
 
 export type TabType = 'overview' | 'new_entry' | 'calendar' | 'budget';
@@ -17,12 +18,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 }) => {
   const { settings } = useFinanceStore();
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
 
   const tabs: { id: TabType; label: string; icon: any }[] = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'new_entry', label: 'New Entry', icon: PlusCircle },
-    { id: 'calendar', label: 'Calendar', icon: Calendar },
-    { id: 'budget', label: 'Budget', icon: Target },
+    { id: 'overview', label: t.tabOverview, icon: LayoutDashboard },
+    { id: 'new_entry', label: t.tabNewEntry, icon: PlusCircle },
+    { id: 'calendar', label: t.tabCalendar, icon: Calendar },
+    { id: 'budget', label: t.tabBudget, icon: Target },
   ];
 
   return (
@@ -64,7 +66,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 styles.tabLabel,
                 {
                   color: isActive ? theme.accent : theme.textMuted,
-                  fontWeight: isActive ? '700' : '500',
+                  fontWeight: isActive ? '800' : '600',
                 },
               ]}
             >

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
+import { TRANSLATIONS } from '../constants/translations';
 import { StatCard } from '../components/StatCard';
 import { TransactionCard } from '../components/TransactionCard';
 import { CategoryIcon } from '../components/CategoryIcon';
@@ -34,23 +35,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   } = useFinanceStore();
 
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
 
   const [activeFilter, setActiveFilter] = useState<'all' | 'expense' | 'income' | 'financed'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string | null>(null);
 
   // Month calculations
-  const monthTransactions = transactions.filter((t) =>
-    t.date.startsWith(currentMonthYear)
+  const monthTransactions = transactions.filter((tx) =>
+    tx.date.startsWith(currentMonthYear)
   );
 
   const totalIncome = monthTransactions
-    .filter((t) => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.type === 'income')
+    .reduce((sum, tx) => sum + tx.amount, 0);
 
   const totalExpense = monthTransactions
-    .filter((t) => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.type === 'expense')
+    .reduce((sum, tx) => sum + tx.amount, 0);
 
   const remainingFinancedDebt = financedExpenses.reduce((sum, fe) => {
     const unpaid = fe.installments
@@ -59,35 +61,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return sum + unpaid;
   }, 0);
 
-  // Month name display
+  // Month name display in selected language
   const [year, month] = currentMonthYear.split('-').map(Number);
   const monthDate = new Date(year, month - 1, 1);
-  const monthName = monthDate.toLocaleDateString('en-US', { month: 'long' });
+  const locale = settings.language === 'tr' ? 'tr-TR' : 'en-US';
+  const monthName = monthDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
   // Filtered transactions
   let filtered = [...transactions];
 
   if (activeFilter === 'expense') {
-    filtered = filtered.filter((t) => t.type === 'expense' && !t.isFinanced);
+    filtered = filtered.filter((tx) => tx.type === 'expense' && !tx.isFinanced);
   } else if (activeFilter === 'income') {
-    filtered = filtered.filter((t) => t.type === 'income');
+    filtered = filtered.filter((tx) => tx.type === 'income');
   } else if (activeFilter === 'financed') {
-    filtered = filtered.filter((t) => t.isFinanced);
+    filtered = filtered.filter((tx) => tx.isFinanced);
   }
 
   if (selectedCategoryFilter) {
-    filtered = filtered.filter((t) => t.categoryId === selectedCategoryFilter);
+    filtered = filtered.filter((tx) => tx.categoryId === selectedCategoryFilter);
   }
 
   if (searchQuery.trim().length > 0) {
     const q = searchQuery.toLowerCase();
-    filtered = filtered.filter((t) => {
-      const cat = categories.find((c) => c.id === t.categoryId);
-      const sub = cat?.subcategories?.find((s) => s.id === t.subcategoryId);
+    filtered = filtered.filter((tx) => {
+      const cat = categories.find((c) => c.id === tx.categoryId);
+      const sub = cat?.subcategories?.find((s) => s.id === tx.subcategoryId);
       const catMatch = cat?.name.toLowerCase().includes(q);
       const subMatch = sub?.name.toLowerCase().includes(q);
-      const noteMatch = t.note?.toLowerCase().includes(q);
-      const amountMatch = t.amount.toString().includes(q);
+      const noteMatch = tx.note?.toLowerCase().includes(q);
+      const amountMatch = tx.amount.toString().includes(q);
       return catMatch || subMatch || noteMatch || amountMatch;
     });
   }
@@ -111,7 +114,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             style={[styles.searchInput, { color: theme.textPrimary }]}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search transactions..."
+            placeholder={t.searchPlaceholder}
             placeholderTextColor={theme.textMuted}
           />
           {searchQuery.length > 0 && (
@@ -124,10 +127,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Filter Tabs */}
         <View style={styles.filterTabsRow}>
           {[
-            { id: 'all', label: 'All' },
-            { id: 'expense', label: 'Expenses' },
-            { id: 'income', label: 'Incomes' },
-            { id: 'financed', label: 'Financed' },
+            { id: 'all', label: t.all },
+            { id: 'expense', label: t.expenses },
+            { id: 'income', label: t.income },
+            { id: 'financed', label: t.financed },
           ].map((tab) => {
             const isSelected = activeFilter === tab.id;
             return (
@@ -202,7 +205,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Transaction Feed Header */}
       <View style={styles.feedHeader}>
         <Text style={[styles.feedTitle, { color: theme.textPrimary }]}>
-          Transactions ({filtered.length})
+          {t.transactionsHeader} ({filtered.length})
         </Text>
       </View>
 
@@ -221,10 +224,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <View style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
           <Receipt size={32} color={theme.textMuted} />
           <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-            No Transactions Found
+            {t.noTransactions}
           </Text>
           <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Use 'New Entry' below to add transactions.
+            {t.noTransactionsSub}
           </Text>
         </View>
       )}
