@@ -6,6 +6,7 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Text,
+  LogBox,
 } from 'react-native';
 import { useFinanceStore } from './src/store/useFinanceStore';
 import { THEME } from './src/constants/theme';
@@ -18,35 +19,21 @@ import { BudgetScreen } from './src/screens/BudgetScreen';
 import { SettingsModal } from './src/components/SettingsModal';
 import { getTodayString } from './src/utils/dateUtils';
 
+// Silence warning box popups in debug builds
+LogBox.ignoreAllLogs(true);
+
 export default function App() {
   const { init, isLoading, settings } = useFinanceStore();
   const theme = THEME[settings.theme];
 
   const today = getTodayString();
-  const [currentMonthYear, setCurrentMonthYear] = useState<string>(today.substring(0, 7));
+  const currentMonthYear = today.substring(0, 7);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [settingsModalVisible, setSettingsModalVisible] = useState(false);
 
   useEffect(() => {
     init();
   }, []);
-
-  // Month navigation
-  const handlePrevMonth = () => {
-    const [y, m] = currentMonthYear.split('-').map(Number);
-    const prevDate = new Date(y, m - 2, 1);
-    const year = prevDate.getFullYear();
-    const month = String(prevDate.getMonth() + 1).padStart(2, '0');
-    setCurrentMonthYear(`${year}-${month}`);
-  };
-
-  const handleNextMonth = () => {
-    const [y, m] = currentMonthYear.split('-').map(Number);
-    const nextDate = new Date(y, m, 1);
-    const year = nextDate.getFullYear();
-    const month = String(nextDate.getMonth() + 1).padStart(2, '0');
-    setCurrentMonthYear(`${year}-${month}`);
-  };
 
   if (isLoading) {
     return (
@@ -67,13 +54,8 @@ export default function App() {
       />
 
       <View style={styles.mobileShell}>
-        {/* Top Header */}
-        <Header
-          currentMonthYear={currentMonthYear}
-          onPrevMonth={handlePrevMonth}
-          onNextMonth={handleNextMonth}
-          onOpenSettings={() => setSettingsModalVisible(true)}
-        />
+        {/* Top Header - Single clean brand bar & settings gear */}
+        <Header onOpenSettings={() => setSettingsModalVisible(true)} />
 
         {/* Tab Screens */}
         <View style={styles.screenContainer}>
@@ -90,7 +72,7 @@ export default function App() {
           )}
 
           {activeTab === 'budget' && (
-            <BudgetScreen currentMonthYear={currentMonthYear} />
+            <BudgetScreen />
           )}
         </View>
 
