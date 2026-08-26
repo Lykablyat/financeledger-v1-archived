@@ -1,0 +1,20 @@
+We're building a personal finance app. It is going to be a mobile only app. It should be completely offline. Here is the design philosophy:
+
+A lightweight app with a simple UI
+Holds data locally
+Allows the user to input expenses and incomes
+It will feature a calendar that shows income and expense dates
+Should hold expenses and incomes in categories for cleaner data
+Income options: Salary, Allowance, Bonus, Advance, Other One-Time Income etc.
+Expense options should be more comprehensive, food (should have subcategories of coffee, dessert etc.), electronics, transportation, gas,
+rent, utilities, etc. and should allow for financing options. Should also provide an expense type (credit, bank, cash etc).
+The calendar should hold info of financed expenses as well.
+This app will have no connection to any servers, any banking system etc. It's supposed to only be for manual tracking
+We're also going to be adding budgeting options. 
+I'm also planning a widget that allows for quick expense inputs (coffee, 200tl, enter) and it's sent to the app for example.
+
+This file is a work in progress. Make sure to constantly refer back to it before actions to ensure we're not diverging from the main course.
+
+Corporate/Advertisement Shenanigans:
+We'll follow a white/red color palate for the Icon and further visual development.
+The placeholder name for the app will be called Finance Ledger.
