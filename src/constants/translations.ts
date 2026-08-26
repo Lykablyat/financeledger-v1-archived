@@ -18,11 +18,14 @@ export interface TranslationStrings {
   income: string;
   expenses: string;
   financed: string;
+  creditCardDebt: string;
   all: string;
   searchPlaceholder: string;
   transactionsHeader: string;
   noTransactions: string;
   noTransactionsSub: string;
+  clearFilter: string;
+  allSubcategories: string;
 
   // New Entry
   newEntryTitle: string;
@@ -40,6 +43,23 @@ export interface TranslationStrings {
   notePlaceholder: string;
   saveTransactionBtn: string;
   txSavedBanner: string;
+
+  // Recurring Salary / Income
+  salaryPaymentDay: string;
+  salaryPaymentDayPlaceholder: string;
+  salaryStartMonth: string;
+  salaryEndMonth: string;
+  salaryIndefinite: string;
+  salaryRecurringNote: string;
+  recurringBadge: string;
+
+  // Locations
+  locationLabel: string;
+  addLocationBtn: string;
+  locationNamePlaceholder: string;
+  noLocation: string;
+  filterByLocation: string;
+  locationsSection: string;
 
   // Financed Form
   itemTitleLabel: string;
@@ -153,11 +173,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     income: 'Income',
     expenses: 'Expenses',
     financed: 'Financed',
+    creditCardDebt: 'Credit Card Debt',
     all: 'All',
     searchPlaceholder: 'Search transactions...',
     transactionsHeader: 'TRANSACTIONS',
     noTransactions: 'No transactions recorded',
     noTransactionsSub: 'Tap New Entry to record your first income or expense.',
+    clearFilter: 'Clear',
+    allSubcategories: 'All Subcategories',
 
     newEntryTitle: 'New Entry',
     typeExpense: 'Expense',
@@ -174,6 +197,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     notePlaceholder: 'Add a brief note or description...',
     saveTransactionBtn: 'RECORD TRANSACTION',
     txSavedBanner: 'Transaction saved to ledger!',
+
+    salaryPaymentDay: 'PAYMENT DAY OF MONTH (1 - 31)',
+    salaryPaymentDayPlaceholder: 'e.g. 15',
+    salaryStartMonth: 'START MONTH',
+    salaryEndMonth: 'FINAL MONTH',
+    salaryIndefinite: 'Indefinite (Monthly recurring)',
+    salaryRecurringNote: 'This recurring salary will automatically be accounted for on day',
+    recurringBadge: 'MONTHLY',
+
+    locationLabel: 'LOCATION TAG',
+    addLocationBtn: '+ Location',
+    locationNamePlaceholder: 'Location name (e.g. Work, Supermarket, Home)',
+    noLocation: 'No Location',
+    filterByLocation: 'Filter by Location',
+    locationsSection: 'LOCATIONS',
 
     itemTitleLabel: 'PURCHASE / ITEM TITLE',
     itemTitlePlaceholder: 'e.g. MacBook Pro M3, Refrigerator...',
@@ -277,11 +315,14 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     income: 'Gelir',
     expenses: 'Gider',
     financed: 'Taksitli Borç',
+    creditCardDebt: 'Kredi Kartı Borcu',
     all: 'Tümü',
     searchPlaceholder: 'İşlem ara...',
     transactionsHeader: 'İŞLEMLER',
     noTransactions: 'Kayıtlı işlem bulunamadı',
     noTransactionsSub: 'İlk gelir veya giderinizi eklemek için Yeni Kayıt sekmesine dokunun.',
+    clearFilter: 'Temizle',
+    allSubcategories: 'Tüm Alt Kategoriler',
 
     newEntryTitle: 'Yeni Kayıt',
     typeExpense: 'Gider',
@@ -298,6 +339,21 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
     notePlaceholder: 'Kısa bir not veya açıklama ekleyin...',
     saveTransactionBtn: 'İŞLEMİ KAYDET',
     txSavedBanner: 'İşlem kasaya kaydedildi!',
+
+    salaryPaymentDay: 'AYLIK ÖDEME GÜNÜ (1 - 31)',
+    salaryPaymentDayPlaceholder: 'örn. 15',
+    salaryStartMonth: 'BAŞLANGIÇ AYI',
+    salaryEndMonth: 'BİTİŞ AYI',
+    salaryIndefinite: 'Süresiz (Her ay düzenli)',
+    salaryRecurringNote: 'Bu maaş geliri her ay otomatik olarak şu günde hesaba yansıtılacaktır:',
+    recurringBadge: 'AYLIK DÜZENLİ',
+
+    locationLabel: 'KONUM / ETİKET',
+    addLocationBtn: '+ Konum',
+    locationNamePlaceholder: 'Konum adı (örn. İş, Market, Ev)',
+    noLocation: 'Konumsuz',
+    filterByLocation: 'Konuma Göre Filtrele',
+    locationsSection: 'KONUMLAR',
 
     itemTitleLabel: 'ÜRÜN / HARCAMA BAŞLIĞI',
     itemTitlePlaceholder: 'örn. MacBook Pro M3, Buzdolabı...',

@@ -17,6 +17,7 @@ import {
   Search,
   Receipt,
   X,
+  MapPin,
 } from 'lucide-react-native';
 
 interface HomeScreenProps {
@@ -27,11 +28,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   currentMonthYear,
 }) => {
   const {
-    transactions,
-    financedExpenses,
     categories,
+    locations,
+    financedExpenses,
     settings,
     deleteTransaction,
+    getProjectedTransactionsForMonth,
+    getCreditCardDebt,
   } = useFinanceStore();
 
   const theme = THEME[settings.theme];
@@ -40,11 +43,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [activeFilter, setActiveFilter] = useState<'all' | 'expense' | 'income' | 'financed'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string | null>(null);
+  const [selectedSubcategoryFilter, setSelectedSubcategoryFilter] = useState<string | null>(null);
+  const [selectedLocationFilter, setSelectedLocationFilter] = useState<string | null>(null);
 
-  // Month calculations
-  const monthTransactions = transactions.filter((tx) =>
-    tx.date.startsWith(currentMonthYear)
-  );
+  // Month transactions including recurring salary projections
+  const monthTransactions = getProjectedTransactionsForMonth(currentMonthYear);
 
   const totalIncome = monthTransactions
     .filter((tx) => tx.type === 'income')
@@ -61,14 +64,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return sum + unpaid;
   }, 0);
 
+  const creditCardDebt = getCreditCardDebt(currentMonthYear);
+
   // Month name display in selected language
   const [year, month] = currentMonthYear.split('-').map(Number);
   const monthDate = new Date(year, month - 1, 1);
   const locale = settings.language === 'tr' ? 'tr-TR' : 'en-US';
   const monthName = monthDate.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
-  // Filtered transactions
-  let filtered = [...transactions];
+  // 1. Available categories for the active filter tab
+  const relevantCategories = categories.filter((c) => {
+    if (activeFilter === 'expense' || activeFilter === 'financed') {
+      return c.type === 'expense';
+    }
+    if (activeFilter === 'income') {
+      return c.type === 'income';
+    }
+    return true; // 'all'
+  });
+
+  const activeSelectedCategory = categories.find((c) => c.id === selectedCategoryFilter);
+
+  // Reset category filters if active tab changes
+  const handleTabChange = (tab: 'all' | 'expense' | 'income' | 'financed') => {
+    setActiveFilter(tab);
+    setSelectedCategoryFilter(null);
+    setSelectedSubcategoryFilter(null);
+  };
+
+  // Filtered transactions for the current month
+  let filtered = [...monthTransactions];
 
   if (activeFilter === 'expense') {
     filtered = filtered.filter((tx) => tx.type === 'expense' && !tx.isFinanced);
@@ -82,16 +107,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     filtered = filtered.filter((tx) => tx.categoryId === selectedCategoryFilter);
   }
 
+  if (selectedSubcategoryFilter) {
+    filtered = filtered.filter((tx) => tx.subcategoryId === selectedSubcategoryFilter);
+  }
+
+  if (selectedLocationFilter) {
+    filtered = filtered.filter((tx) => tx.locationId === selectedLocationFilter);
+  }
+
   if (searchQuery.trim().length > 0) {
     const q = searchQuery.toLowerCase();
     filtered = filtered.filter((tx) => {
       const cat = categories.find((c) => c.id === tx.categoryId);
       const sub = cat?.subcategories?.find((s) => s.id === tx.subcategoryId);
+      const loc = locations.find((l) => l.id === tx.locationId);
       const catMatch = cat?.name.toLowerCase().includes(q);
       const subMatch = sub?.name.toLowerCase().includes(q);
+      const locMatch = (loc?.name || tx.locationName || '').toLowerCase().includes(q);
       const noteMatch = tx.note?.toLowerCase().includes(q);
       const amountMatch = tx.amount.toString().includes(q);
-      return catMatch || subMatch || noteMatch || amountMatch;
+      return catMatch || subMatch || locMatch || noteMatch || amountMatch;
     });
   }
 
@@ -102,6 +137,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         totalIncome={totalIncome}
         totalExpense={totalExpense}
         remainingFinancedDebt={remainingFinancedDebt}
+        creditCardDebt={creditCardDebt}
         monthName={monthName}
       />
 
@@ -142,7 +178,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     ? { backgroundColor: theme.accent, borderColor: theme.accent }
                     : { backgroundColor: theme.card, borderColor: theme.cardBorder },
                 ]}
-                onPress={() => setActiveFilter(tab.id as any)}
+                onPress={() => handleTabChange(tab.id as any)}
               >
                 <Text
                   style={[
@@ -160,58 +196,143 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           })}
         </View>
 
-        {/* Category Filter Pills */}
+        {/* Dynamic Category & Subcategory Sliding Deck */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryPillsRow}>
-          {selectedCategoryFilter && (
-            <TouchableOpacity
-              style={[styles.catFilterChip, { backgroundColor: theme.cardLight, borderColor: theme.cardBorder }]}
-              onPress={() => setSelectedCategoryFilter(null)}
-            >
-              <Text style={[styles.catFilterChipText, { color: theme.textPrimary, fontWeight: '700' }]}>✕ Clear</Text>
-            </TouchableOpacity>
-          )}
-
-          {categories.map((cat) => {
-            const isSelected = selectedCategoryFilter === cat.id;
-            return (
+          {/* If a category is selected, show category clear chip + its subcategories */}
+          {selectedCategoryFilter ? (
+            <>
               <TouchableOpacity
-                key={cat.id}
-                style={[
-                  styles.catFilterChip,
-                  isSelected
-                    ? { backgroundColor: theme.card, borderColor: theme.accent, borderWidth: 1.5 }
-                    : { backgroundColor: theme.card, borderColor: theme.cardBorder },
-                ]}
-                onPress={() => setSelectedCategoryFilter(isSelected ? null : cat.id)}
+                style={[styles.catFilterChip, { backgroundColor: theme.accent, borderColor: theme.accent }]}
+                onPress={() => {
+                  setSelectedCategoryFilter(null);
+                  setSelectedSubcategoryFilter(null);
+                }}
               >
-                <CategoryIcon name={cat.icon} size={12} color={isSelected ? theme.accent : theme.textSecondary} />
-                <Text
-                  style={[
-                    styles.catFilterChipText,
-                    {
-                      color: isSelected ? theme.accent : theme.textSecondary,
-                      fontWeight: isSelected ? '800' : '500',
-                    },
-                  ]}
-                >
-                  {cat.name}
+                <Text style={[styles.catFilterChipText, { color: '#FFFFFF', fontWeight: '800' }]}>
+                  ✕ {activeSelectedCategory?.name || t.clearFilter}
                 </Text>
               </TouchableOpacity>
-            );
-          })}
+
+              {/* Subcategories of the selected category */}
+              {activeSelectedCategory?.subcategories && activeSelectedCategory.subcategories.length > 0 ? (
+                activeSelectedCategory.subcategories.map((sub) => {
+                  const isSubSelected = selectedSubcategoryFilter === sub.id;
+                  return (
+                    <TouchableOpacity
+                      key={sub.id}
+                      style={[
+                        styles.catFilterChip,
+                        isSubSelected
+                          ? { backgroundColor: theme.textPrimary, borderColor: theme.textPrimary }
+                          : { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                      ]}
+                      onPress={() =>
+                        setSelectedSubcategoryFilter(isSubSelected ? null : sub.id)
+                      }
+                    >
+                      <Text
+                        style={[
+                          styles.catFilterChipText,
+                          {
+                            color: isSubSelected ? '#FFFFFF' : theme.textSecondary,
+                            fontWeight: isSubSelected ? '800' : '500',
+                          },
+                        ]}
+                      >
+                        {sub.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })
+              ) : null}
+            </>
+          ) : (
+            /* Otherwise, show relevant categories for the active filter tab */
+            relevantCategories.map((cat) => {
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[
+                    styles.catFilterChip,
+                    { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                  ]}
+                  onPress={() => {
+                    setSelectedCategoryFilter(cat.id);
+                    setSelectedSubcategoryFilter(null);
+                  }}
+                >
+                  <CategoryIcon name={cat.icon} size={13} color={theme.textSecondary} />
+                  <Text
+                    style={[
+                      styles.catFilterChipText,
+                      { color: theme.textSecondary, fontWeight: '600' },
+                    ]}
+                  >
+                    {cat.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })
+          )}
         </ScrollView>
+
+        {/* Location Filter Row (if locations exist) */}
+        {locations.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.locationFilterRow}>
+            {selectedLocationFilter && (
+              <TouchableOpacity
+                style={[styles.locFilterChip, { backgroundColor: theme.accent, borderColor: theme.accent }]}
+                onPress={() => setSelectedLocationFilter(null)}
+              >
+                <Text style={[styles.locFilterChipText, { color: '#FFFFFF', fontWeight: '800' }]}>
+                  ✕ {locations.find((l) => l.id === selectedLocationFilter)?.name || t.clearFilter}
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {locations.map((loc) => {
+              const isSelected = selectedLocationFilter === loc.id;
+              if (isSelected) return null; // already shown in clear chip
+              return (
+                <TouchableOpacity
+                  key={loc.id}
+                  style={[
+                    styles.locFilterChip,
+                    { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                  ]}
+                  onPress={() => setSelectedLocationFilter(loc.id)}
+                >
+                  <MapPin size={11} color={theme.accent} />
+                  <Text style={[styles.locFilterChipText, { color: theme.textSecondary }]}>
+                    {loc.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
-      {/* Transaction Feed Header */}
-      <View style={styles.feedHeader}>
-        <Text style={[styles.feedTitle, { color: theme.textPrimary }]}>
+      {/* Transactions List Header */}
+      <View style={styles.listHeaderRow}>
+        <Text style={[styles.listHeaderTitle, { color: theme.textSecondary }]}>
           {t.transactionsHeader} ({filtered.length})
         </Text>
       </View>
 
-      {/* Transaction List */}
-      {filtered.length > 0 ? (
-        <View style={styles.listContainer}>
+      {/* Transactions List */}
+      {filtered.length === 0 ? (
+        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <Receipt size={32} color={theme.textMuted} />
+          <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+            {t.noTransactions}
+          </Text>
+          <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
+            {t.noTransactionsSub}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.transactionsList}>
           {filtered.map((tx) => (
             <TransactionCard
               key={tx.id}
@@ -220,17 +341,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             />
           ))}
         </View>
-      ) : (
-        <View style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
-          <Receipt size={32} color={theme.textMuted} />
-          <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-            {t.noTransactions}
-          </Text>
-          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            {t.noTransactionsSub}
-          </Text>
-        </View>
       )}
+
+      {/* Bottom Padding */}
+      <View style={{ height: 100 }} />
     </ScrollView>
   );
 };
@@ -238,36 +352,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
   filterSection: {
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    borderRadius: 10,
+    height: 40,
+    borderRadius: 8,
     borderWidth: 1,
-    height: 42,
     gap: 8,
-    marginBottom: 10,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
+    padding: 0,
   },
   filterTabsRow: {
     flexDirection: 'row',
     gap: 6,
-    marginBottom: 10,
   },
   filterTab: {
     flex: 1,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 8,
-    alignItems: 'center',
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filterTabText: {
     fontSize: 12,
@@ -278,47 +394,62 @@ const styles = StyleSheet.create({
   catFilterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
     marginRight: 6,
-    gap: 5,
   },
   catFilterChipText: {
-    fontSize: 11,
+    fontSize: 12,
   },
-  feedHeader: {
+  locationFilterRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+  },
+  locFilterChip: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    marginRight: 6,
+  },
+  locFilterChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  listHeaderRow: {
     marginBottom: 8,
   },
-  feedTitle: {
-    fontSize: 14,
+  listHeaderTitle: {
+    fontSize: 11,
     fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  listContainer: {
-    paddingBottom: 40,
-  },
-  emptyBox: {
+  emptyCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 32,
     borderRadius: 12,
     borderWidth: 1,
-    alignItems: 'center',
-    marginBottom: 40,
     gap: 8,
+    marginVertical: 12,
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    marginTop: 6,
+    fontWeight: '800',
+    marginTop: 4,
   },
-  emptySubtitle: {
+  emptySub: {
     fontSize: 12,
     textAlign: 'center',
-    lineHeight: 18,
+    lineHeight: 16,
+  },
+  transactionsList: {
+    gap: 2,
   },
 });

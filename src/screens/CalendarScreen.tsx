@@ -21,12 +21,12 @@ import {
 
 export const CalendarScreen: React.FC = () => {
   const {
-    transactions,
     financedExpenses,
     settings,
     payInstallment,
     unpayInstallment,
     deleteTransaction,
+    getProjectedTransactionsForMonth,
   } = useFinanceStore();
 
   const theme = THEME[settings.theme];
@@ -64,9 +64,12 @@ export const CalendarScreen: React.FC = () => {
   const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // Monday = 0
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
 
+  const currentMonthYearStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+  const monthTransactions = getProjectedTransactionsForMonth(currentMonthYearStr);
+
   // Create date lookup map for transactions
-  const transactionsByDate: Record<string, typeof transactions> = {};
-  transactions.forEach((tx) => {
+  const transactionsByDate: Record<string, typeof monthTransactions> = {};
+  monthTransactions.forEach((tx) => {
     if (!transactionsByDate[tx.date]) {
       transactionsByDate[tx.date] = [];
     }
@@ -242,7 +245,7 @@ export const CalendarScreen: React.FC = () => {
       <View style={styles.detailsContainer}>
         <View style={styles.selectedDateHeader}>
           <Text style={[styles.selectedDateTitle, { color: theme.textPrimary }]}>
-            {formatDisplayDate(selectedDate)}
+            {formatDisplayDate(selectedDate, settings.language)}
           </Text>
           <Text style={[styles.selectedDateSummary, { color: theme.textSecondary }]}>
             {dayTotalIncome > 0 && `+${formatCurrency(dayTotalIncome, settings.currency)}  `}
@@ -280,7 +283,7 @@ export const CalendarScreen: React.FC = () => {
                       {inst.financedTitle}
                     </Text>
                     <Text style={[styles.instSub, { color: theme.textSecondary }]}>
-                      {settings.language === 'tr' ? 'Taksit' : 'Installment'} {inst.installmentNumber}/{inst.totalInstallments} • {inst.isPaid ? t.paidBadge : t.pendingBadge}
+                      {inst.installmentNumber}/{inst.totalInstallments} • {inst.dueDate}
                     </Text>
                   </View>
                 </View>
@@ -291,20 +294,22 @@ export const CalendarScreen: React.FC = () => {
                   </Text>
                   <TouchableOpacity
                     style={[
-                      styles.payToggleBtn,
+                      styles.payBtn,
                       inst.isPaid
                         ? { backgroundColor: theme.cardLight, borderColor: theme.cardBorder }
-                        : { backgroundColor: theme.accent, borderColor: theme.accent },
+                        : { backgroundColor: theme.accent },
                     ]}
-                    onPress={() =>
-                      inst.isPaid
-                        ? unpayInstallment(inst.installmentId)
-                        : payInstallment(inst.installmentId)
-                    }
+                    onPress={() => {
+                      if (inst.isPaid) {
+                        unpayInstallment(inst.installmentId);
+                      } else {
+                        payInstallment(inst.installmentId);
+                      }
+                    }}
                   >
                     <Text
                       style={[
-                        styles.payToggleBtnText,
+                        styles.payBtnText,
                         { color: inst.isPaid ? theme.textSecondary : '#FFFFFF' },
                       ]}
                     >
@@ -317,27 +322,24 @@ export const CalendarScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Transactions for this Day */}
-        <View style={styles.transactionsSection}>
-          <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
-            {t.transactionsHeader} ({selectedDayTransactions.length})
-          </Text>
-
-          {selectedDayTransactions.length > 0 ? (
-            selectedDayTransactions.map((tx) => (
+        {/* Regular Transactions on this day */}
+        {selectedDayTransactions.length > 0 ? (
+          <View style={styles.transactionsSection}>
+            <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+              {t.transactionsHeader} ({selectedDayTransactions.length})
+            </Text>
+            {selectedDayTransactions.map((tx) => (
               <TransactionCard
                 key={tx.id}
                 transaction={tx}
                 onDelete={deleteTransaction}
               />
-            ))
-          ) : (
-            <Text style={[styles.emptyDayText, { color: theme.textMuted }]}>
-              {settings.language === 'tr' ? 'Bu güne ait işlem kaydı yok.' : 'No transactions recorded on this date.'}
-            </Text>
-          )}
-        </View>
+            ))}
+          </View>
+        ) : null}
       </View>
+
+      <View style={{ height: 100 }} />
     </ScrollView>
   );
 };
@@ -345,33 +347,33 @@ export const CalendarScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
   calendarCard: {
+    padding: 16,
     borderRadius: 14,
     borderWidth: 1,
-    padding: 16,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   arrowBtn: {
     width: 32,
     height: 32,
     borderRadius: 8,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
   },
   monthTitle: {
     fontSize: 15,
-    fontWeight: '900',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
   weekDaysRow: {
     flexDirection: 'row',
@@ -379,10 +381,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   weekDayText: {
-    width: 38,
-    textAlign: 'center',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
+    width: 36,
+    textAlign: 'center',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -393,7 +395,7 @@ const styles = StyleSheet.create({
     height: 42,
     justifyContent: 'center',
     alignItems: 'center',
-    position: 'relative',
+    marginVertical: 2,
   },
   dayNumberText: {
     fontSize: 13,
@@ -401,8 +403,8 @@ const styles = StyleSheet.create({
   dotsRow: {
     flexDirection: 'row',
     gap: 3,
-    position: 'absolute',
-    bottom: 4,
+    marginTop: 2,
+    height: 4,
   },
   dot: {
     width: 4,
@@ -414,33 +416,33 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 16,
     paddingTop: 12,
-    marginTop: 8,
+    marginTop: 10,
     borderTopWidth: 1,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   legendText: {
     fontSize: 11,
-    fontWeight: '600',
   },
   detailsContainer: {
-    paddingBottom: 40,
-    gap: 14,
+    gap: 12,
   },
   selectedDateHeader: {
-    marginBottom: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
   },
   selectedDateTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '800',
   },
   selectedDateSummary: {
     fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
+    fontWeight: '700',
   },
   installmentsSection: {
     gap: 8,
@@ -471,32 +473,30 @@ const styles = StyleSheet.create({
   },
   instSub: {
     fontSize: 11,
-    marginTop: 1,
+    marginTop: 2,
   },
   instRight: {
     alignItems: 'flex-end',
-    gap: 4,
+    gap: 6,
   },
   instAmount: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
   },
-  payToggleBtn: {
+  payBtn: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
+    borderColor: 'transparent',
   },
-  payToggleBtnText: {
+  payBtnText: {
     fontSize: 10,
     fontWeight: '800',
+    letterSpacing: 0.5,
   },
   transactionsSection: {
     gap: 8,
-  },
-  emptyDayText: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    paddingVertical: 8,
+    marginTop: 4,
   },
 });

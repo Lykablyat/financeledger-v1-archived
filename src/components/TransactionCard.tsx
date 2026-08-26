@@ -3,10 +3,11 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Transaction } from '../types/finance';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
+import { TRANSLATIONS } from '../constants/translations';
 import { CategoryIcon } from './CategoryIcon';
 import { formatCurrency } from '../utils/formatters';
 import { formatDisplayDate } from '../utils/dateUtils';
-import { Trash2 } from 'lucide-react-native';
+import { Trash2, MapPin, Repeat } from 'lucide-react-native';
 
 interface TransactionCardProps {
   transaction: Transaction;
@@ -17,8 +18,9 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
   transaction,
   onDelete,
 }) => {
-  const { categories, paymentAccounts, settings } = useFinanceStore();
+  const { categories, paymentAccounts, locations, settings } = useFinanceStore();
   const theme = THEME[settings.theme];
+  const t = TRANSLATIONS[settings.language || 'en'];
 
   const category = categories.find((c) => c.id === transaction.categoryId) || {
     name: 'Unknown',
@@ -39,6 +41,9 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
     icon: 'CreditCard',
     color: '#111827',
   };
+
+  const location = locations.find((l) => l.id === transaction.locationId);
+  const locationName = transaction.locationName || location?.name;
 
   const isIncome = transaction.type === 'income';
 
@@ -104,6 +109,38 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
               </Text>
             </View>
 
+            {/* Location Tag */}
+            {locationName ? (
+              <View style={[styles.tag, { backgroundColor: theme.cardLight, flexDirection: 'row', alignItems: 'center', gap: 3 }]}>
+                <MapPin size={9} color={theme.accent} />
+                <Text style={[styles.tagText, { color: theme.textPrimary, fontWeight: '700' }]}>
+                  {locationName}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Recurring Salary / Monthly Badge */}
+            {transaction.isRecurring && (
+              <View
+                style={[
+                  styles.tag,
+                  {
+                    backgroundColor: theme.cardLight,
+                    borderColor: theme.accent,
+                    borderWidth: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                  },
+                ]}
+              >
+                <Repeat size={9} color={theme.accent} />
+                <Text style={[styles.tagText, { color: theme.accent, fontWeight: '800' }]}>
+                  {t.recurringBadge}
+                </Text>
+              </View>
+            )}
+
             {/* Financed Installment Badge */}
             {transaction.isFinanced && (
               <View
@@ -127,7 +164,7 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({
 
           <View style={styles.dateAndActions}>
             <Text style={[styles.dateText, { color: theme.textMuted }]}>
-              {formatDisplayDate(transaction.date)}
+              {formatDisplayDate(transaction.date, settings.language)}
             </Text>
 
             {onDelete && (

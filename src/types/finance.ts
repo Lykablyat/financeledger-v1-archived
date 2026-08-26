@@ -28,6 +28,13 @@ export interface PaymentAccount {
   balance?: number;
 }
 
+export interface LocationTag {
+  id: string;
+  name: string;
+  icon?: string;
+  color?: string;
+}
+
 export interface Installment {
   id: string;
   financedExpenseId: string;
@@ -51,9 +58,28 @@ export interface FinancedExpense {
   categoryId: string;
   subcategoryId?: string;
   paymentAccountId: string;
+  locationId?: string;
+  locationName?: string;
   notes?: string;
   createdAt: number;
   installments: Installment[];
+}
+
+export interface RecurringIncome {
+  id: string;
+  title: string;
+  amount: number;
+  categoryId: string; // e.g. 'inc-salary'
+  subcategoryId?: string;
+  paymentAccountId: string;
+  paymentDay: number; // 1 - 31 (anchor day of month)
+  startMonth: string; // YYYY-MM
+  endMonth?: string; // YYYY-MM (if not indefinite)
+  isIndefinite: boolean;
+  locationId?: string;
+  locationName?: string;
+  note?: string;
+  createdAt: number;
 }
 
 export interface Transaction {
@@ -65,10 +91,14 @@ export interface Transaction {
   paymentAccountId: string;
   date: string; // YYYY-MM-DD
   note?: string;
+  locationId?: string;
+  locationName?: string;
   isFinanced?: boolean;
   financedExpenseId?: string;
   installmentNumber?: number;
   totalInstallments?: number;
+  isRecurring?: boolean;
+  recurringIncomeId?: string;
   createdAt: number;
 }
 
@@ -98,6 +128,8 @@ export interface Profile {
 export interface ProfileData {
   transactions: Transaction[];
   financedExpenses: FinancedExpense[];
+  recurringIncomes: RecurringIncome[];
+  locations: LocationTag[];
   budgets: Budget[];
 }
 

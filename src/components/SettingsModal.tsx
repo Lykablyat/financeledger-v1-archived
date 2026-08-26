@@ -11,6 +11,7 @@ import {
   TextInput,
   Platform,
   StatusBar,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { THEME } from '../constants/theme';
@@ -28,6 +29,7 @@ import {
   Upload,
   RotateCcw,
   Check,
+  MapPin,
 } from 'lucide-react-native';
 
 interface SettingsModalProps {
@@ -40,10 +42,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
     settings,
     profiles,
     activeProfileId,
+    locations,
     updateSettings,
     switchProfile,
     createProfile,
     deleteProfile,
+    addLocation,
+    deleteLocation,
     exportDataSnapshot,
     importDataSnapshot,
     resetToDefaults,
@@ -54,6 +59,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
 
   const [newProfileName, setNewProfileName] = useState('');
   const [showAddProfileInput, setShowAddProfileInput] = useState(false);
+  const [newLocationName, setNewLocationName] = useState('');
+  const [showAddLocationInput, setShowAddLocationInput] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [showImportBox, setShowImportBox] = useState(false);
 
@@ -92,11 +99,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
     );
   };
 
+  const handleCreateLocation = () => {
+    if (!newLocationName.trim()) return;
+    addLocation(newLocationName.trim());
+    setNewLocationName('');
+    setShowAddLocationInput(false);
+  };
+
   const handleExportBackup = () => {
     const jsonStr = exportDataSnapshot();
     Alert.alert(
       t.backupExportSuccess,
-      `Snapshot size: ${jsonStr.length} characters.\n\nAll profiles and settings are saved.`,
+      `Snapshot size: ${jsonStr.length} characters.\n\nAll profiles, locations, and settings are saved.`,
       [{ text: 'OK' }]
     );
   };
@@ -140,7 +154,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
-      <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.65)' }]}>
+      <KeyboardAvoidingView
+        style={[styles.modalOverlay, { backgroundColor: 'rgba(0, 0, 0, 0.65)' }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         <View
           style={[
             styles.modalContainer,
@@ -164,6 +181,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
           <ScrollView
             style={styles.modalContent}
             contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
             {/* 1. Language Section */}
@@ -186,13 +204,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                   ]}
                   onPress={() => handleLanguageToggle('en')}
                 >
+                  <Text style={styles.flagEmoji}>🇬🇧</Text>
                   <Text
                     style={[
                       styles.choiceBtnText,
                       { color: (settings.language || 'en') === 'en' ? '#FFFFFF' : theme.textPrimary },
                     ]}
                   >
-                    🇬🇧 English
+                    English
                   </Text>
                   {(settings.language || 'en') === 'en' && <Check size={14} color="#FFFFFF" />}
                 </TouchableOpacity>
@@ -207,13 +226,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                   ]}
                   onPress={() => handleLanguageToggle('tr')}
                 >
+                  <Text style={styles.flagEmoji}>🇹🇷</Text>
                   <Text
                     style={[
                       styles.choiceBtnText,
                       { color: settings.language === 'tr' ? '#FFFFFF' : theme.textPrimary },
                     ]}
                   >
-                    🇹🇷 Türkçe
+                    Türkçe
                   </Text>
                   {settings.language === 'tr' && <Check size={14} color="#FFFFFF" />}
                 </TouchableOpacity>
@@ -246,19 +266,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                       <TouchableOpacity
                         style={styles.profileCardLeft}
                         onPress={() => switchProfile(p.id)}
-                        activeOpacity={0.7}
                       >
                         <View
                           style={[
                             styles.profileDot,
-                            { backgroundColor: isSelected ? theme.accent : theme.cardBorder },
+                            { backgroundColor: isSelected ? theme.accent : theme.textMuted },
                           ]}
                         />
                         <Text
                           style={[
                             styles.profileName,
                             {
-                              color: isSelected ? theme.accent : theme.textPrimary,
+                              color: theme.textPrimary,
                               fontWeight: isSelected ? '800' : '600',
                             },
                           ]}
@@ -266,9 +285,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                           {p.name}
                         </Text>
                         {isSelected && (
-                          <View style={[styles.activeBadge, { backgroundColor: theme.expenseBg }]}>
+                          <View
+                            style={[
+                              styles.activeBadge,
+                              { backgroundColor: theme.cardLight },
+                            ]}
+                          >
                             <Text style={[styles.activeBadgeText, { color: theme.accent }]}>
-                              Active
+                              ACTIVE
                             </Text>
                           </View>
                         )}
@@ -280,23 +304,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
                           onPress={() => handleDeleteProfile(p.id, p.name)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Trash2 size={15} color={theme.textMuted} />
+                          <Trash2 size={16} color={theme.textMuted} />
                         </TouchableOpacity>
                       )}
                     </View>
                   );
                 })}
 
-                {/* Add Profile Input / Button */}
+                {/* Add Profile Input Row */}
                 {showAddProfileInput ? (
-                  <View style={styles.addProfileRow}>
+                  <View
+                    style={[
+                      styles.addProfileInputRow,
+                      { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                    ]}
+                  >
                     <TextInput
                       style={[
-                        styles.addProfileInput,
+                        styles.newProfileInput,
                         {
+                          color: theme.textPrimary,
                           backgroundColor: theme.cardLight,
                           borderColor: theme.cardBorder,
-                          color: theme.textPrimary,
                         },
                       ]}
                       value={newProfileName}
@@ -335,7 +364,98 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               </View>
             </View>
 
-            {/* 3. Currency Section */}
+            {/* 3. Custom Locations Section */}
+            <View style={styles.section}>
+              <View style={styles.sectionHeaderRow}>
+                <MapPin size={16} color={theme.accent} />
+                <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
+                  {t.locationsSection}
+                </Text>
+              </View>
+
+              <View style={styles.locationsList}>
+                {locations.length === 0 ? (
+                  <Text style={[styles.emptyLocText, { color: theme.textMuted }]}>
+                    {t.noLocation}
+                  </Text>
+                ) : (
+                  <View style={styles.locationChipsWrap}>
+                    {locations.map((loc) => (
+                      <View
+                        key={loc.id}
+                        style={[
+                          styles.locationChipItem,
+                          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                        ]}
+                      >
+                        <MapPin size={13} color={theme.accent} />
+                        <Text style={[styles.locationChipText, { color: theme.textPrimary }]}>
+                          {loc.name}
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => deleteLocation(loc.id)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <X size={12} color={theme.textMuted} />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {showAddLocationInput ? (
+                  <View
+                    style={[
+                      styles.addProfileInputRow,
+                      { backgroundColor: theme.card, borderColor: theme.cardBorder, marginTop: 6 },
+                    ]}
+                  >
+                    <TextInput
+                      style={[
+                        styles.newProfileInput,
+                        {
+                          color: theme.textPrimary,
+                          backgroundColor: theme.cardLight,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={newLocationName}
+                      onChangeText={setNewLocationName}
+                      placeholder={t.locationNamePlaceholder}
+                      placeholderTextColor={theme.textMuted}
+                      autoFocus
+                    />
+                    <TouchableOpacity
+                      style={[styles.confirmAddBtn, { backgroundColor: theme.accent }]}
+                      onPress={handleCreateLocation}
+                    >
+                      <Check size={16} color="#FFFFFF" />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.cancelAddBtn, { borderColor: theme.cardBorder }]}
+                      onPress={() => {
+                        setShowAddLocationInput(false);
+                        setNewLocationName('');
+                      }}
+                    >
+                      <X size={16} color={theme.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[styles.newProfileTrigger, { borderColor: theme.cardBorder, marginTop: 4 }]}
+                    onPress={() => setShowAddLocationInput(true)}
+                  >
+                    <Plus size={15} color={theme.accent} />
+                    <Text style={[styles.newProfileTriggerText, { color: theme.accent }]}>
+                      {t.addLocationBtn}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            {/* 4. Currency Section */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <DollarSign size={16} color={theme.accent} />
@@ -373,7 +493,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               </View>
             </View>
 
-            {/* 4. Appearance Section */}
+            {/* 5. Appearance Section */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
                 <Moon size={16} color={theme.accent} />
@@ -404,7 +524,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               </View>
             </View>
 
-            {/* 5. Backup & Restore */}
+            {/* 6. Backup & Restore */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
                 {t.backupSection}
@@ -466,7 +586,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
               )}
             </View>
 
-            {/* 6. Reset Section */}
+            {/* 7. Reset Section */}
             <View style={styles.section}>
               <Text style={[styles.sectionTitle, { color: theme.accent }]}>
                 {t.resetSection}
@@ -487,7 +607,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose }
             </View>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -530,7 +650,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 16,
-    paddingBottom: 80,
+    paddingBottom: 120,
     gap: 20,
   },
   section: {
@@ -556,14 +676,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingVertical: 10,
     borderRadius: 8,
     borderWidth: 1,
   },
+  flagEmoji: {
+    fontSize: 16,
+  },
   choiceBtnText: {
     fontSize: 13,
     fontWeight: '700',
+    flexShrink: 0,
   },
   profilesList: {
     gap: 8,
@@ -599,39 +723,41 @@ const styles = StyleSheet.create({
   activeBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    textTransform: 'uppercase',
   },
   deleteProfileBtn: {
     padding: 6,
   },
-  addProfileRow: {
+  addProfileInputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  addProfileInput: {
+  newProfileInput: {
     flex: 1,
-    height: 40,
-    borderRadius: 8,
+    height: 38,
+    borderRadius: 6,
     borderWidth: 1,
     paddingHorizontal: 10,
     fontSize: 13,
     fontWeight: '600',
   },
   confirmAddBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
   },
   cancelAddBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    borderWidth: 1,
+    width: 38,
+    height: 38,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
   },
   newProfileTrigger: {
     flexDirection: 'row',
@@ -639,13 +765,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingVertical: 10,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
     borderStyle: 'dashed',
   },
   newProfileTriggerText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
+  },
+  locationsList: {
+    gap: 6,
+  },
+  emptyLocText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+  },
+  locationChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  locationChipItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  locationChipText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   currenciesGrid: {
     flexDirection: 'row',
@@ -685,7 +836,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingVertical: 12,
     borderRadius: 8,
     borderWidth: 1,
@@ -695,26 +846,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   importBox: {
-    marginTop: 6,
-    gap: 8,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 10,
   },
   importInput: {
+    height: 90,
     borderRadius: 8,
     borderWidth: 1,
     padding: 10,
     fontSize: 12,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
     textAlignVertical: 'top',
   },
   importConfirmBtn: {
-    height: 40,
+    paddingVertical: 10,
     borderRadius: 8,
-    justifyContent: 'center',
     alignItems: 'center',
   },
   importConfirmBtnText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: 0.5,
   },
   resetBtn: {
@@ -722,8 +877,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: 14,
+    borderRadius: 10,
     borderWidth: 1,
   },
   resetBtnText: {

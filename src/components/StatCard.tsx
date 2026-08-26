@@ -4,12 +4,13 @@ import { THEME } from '../constants/theme';
 import { useFinanceStore } from '../store/useFinanceStore';
 import { TRANSLATIONS } from '../constants/translations';
 import { formatCurrency } from '../utils/formatters';
-import { TrendingUp, TrendingDown, Layers } from 'lucide-react-native';
+import { TrendingUp, TrendingDown, Layers, CreditCard } from 'lucide-react-native';
 
 interface StatCardProps {
   totalIncome: number;
   totalExpense: number;
   remainingFinancedDebt: number;
+  creditCardDebt: number;
   monthName: string;
 }
 
@@ -17,6 +18,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   totalIncome,
   totalExpense,
   remainingFinancedDebt,
+  creditCardDebt,
   monthName,
 }) => {
   const { settings } = useFinanceStore();
@@ -64,12 +66,12 @@ export const StatCard: React.FC<StatCardProps> = ({
         {formatCurrency(netBalance, settings.currency)}
       </Text>
 
-      {/* Income & Expense Breakdown Grid */}
+      {/* Income & Expense Breakdown Grid (4 cols / 2x2 responsive) */}
       <View style={[styles.grid, { borderTopColor: theme.cardBorder }]}>
         {/* Income */}
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
-            <TrendingUp size={14} color={theme.textPrimary} />
+            <TrendingUp size={13} color={theme.textPrimary} />
             <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.income}</Text>
           </View>
           <Text style={[styles.statValue, { color: theme.textPrimary }]}>
@@ -80,7 +82,7 @@ export const StatCard: React.FC<StatCardProps> = ({
         {/* Expense */}
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
-            <TrendingDown size={14} color={theme.expense} />
+            <TrendingDown size={13} color={theme.expense} />
             <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.expenses}</Text>
           </View>
           <Text style={[styles.statValue, { color: theme.expense }]}>
@@ -91,11 +93,26 @@ export const StatCard: React.FC<StatCardProps> = ({
         {/* Financed Remaining */}
         <View style={styles.statCol}>
           <View style={styles.statHeader}>
-            <Layers size={14} color={theme.textSecondary} />
-            <Text style={[styles.statTitle, { color: theme.textSecondary }]}>{t.financed}</Text>
+            <Layers size={13} color={theme.textSecondary} />
+            <Text style={[styles.statTitle, { color: theme.textSecondary }]} numberOfLines={1}>
+              {t.financed}
+            </Text>
           </View>
           <Text style={[styles.statValue, { color: theme.accent }]}>
             {formatCurrency(remainingFinancedDebt, settings.currency, false)}
+          </Text>
+        </View>
+
+        {/* Credit Card Debt */}
+        <View style={styles.statCol}>
+          <View style={styles.statHeader}>
+            <CreditCard size={13} color={theme.textSecondary} />
+            <Text style={[styles.statTitle, { color: theme.textSecondary }]} numberOfLines={1}>
+              {t.creditCardDebt}
+            </Text>
+          </View>
+          <Text style={[styles.statValue, { color: theme.textPrimary }]}>
+            {formatCurrency(creditCardDebt, settings.currency, false)}
           </Text>
         </View>
       </View>
@@ -148,6 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: 12,
     borderTopWidth: 1,
+    gap: 8,
   },
   statCol: {
     flex: 1,
@@ -156,14 +174,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 3,
-    gap: 4,
+    gap: 3,
   },
   statTitle: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
   },
   statValue: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '800',
   },
 });

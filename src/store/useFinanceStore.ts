@@ -10,9 +10,15 @@ import {
   FinanceDataSnapshot,
   Profile,
   ProfileData,
+  LocationTag,
+  RecurringIncome,
 } from '../types/finance';
 import { storage } from '../services/storage';
-import { generateInstallmentDates, getTodayString } from '../utils/dateUtils';
+import {
+  generateInstallmentDates,
+  getTodayString,
+  getProjectedDateForDay,
+} from '../utils/dateUtils';
 import { DEFAULT_SETTINGS, DEFAULT_CATEGORIES, DEFAULT_PAYMENT_ACCOUNTS } from '../constants/categories';
 
 export const DEFAULT_PROFILES: Profile[] = [
@@ -48,6 +54,8 @@ interface FinanceState {
   // Active Profile Data
   transactions: Transaction[];
   financedExpenses: FinancedExpense[];
+  recurringIncomes: RecurringIncome[];
+  locations: LocationTag[];
   budgets: Budget[];
 
   // Global Config
@@ -70,6 +78,15 @@ interface FinanceState {
   deleteTransaction: (id: string) => void;
   updateTransaction: (tx: Transaction) => void;
 
+  // Active Profile Actions: Recurring Income (Salary, etc.)
+  addRecurringIncome: (rec: Omit<RecurringIncome, 'id' | 'createdAt'>) => RecurringIncome;
+  deleteRecurringIncome: (id: string) => void;
+  getProjectedTransactionsForMonth: (monthYear: string) => Transaction[];
+
+  // Active Profile Actions: Locations
+  addLocation: (name: string, icon?: string, color?: string) => LocationTag;
+  deleteLocation: (id: string) => void;
+
   // Active Profile Actions: Financing
   addFinancedExpense: (params: {
     title: string;
@@ -79,11 +96,16 @@ interface FinanceState {
     categoryId: string;
     subcategoryId?: string;
     paymentAccountId: string;
+    locationId?: string;
+    locationName?: string;
     notes?: string;
   }) => FinancedExpense;
   deleteFinancedExpense: (id: string) => void;
   payInstallment: (installmentId: string) => void;
   unpayInstallment: (installmentId: string) => void;
+
+  // Credit Card Debt Calculator
+  getCreditCardDebt: (monthYear?: string) => number;
 
   // Global Actions: Categories & Budgets
   addCategory: (category: Omit<Category, 'id'>) => Category;
@@ -106,6 +128,8 @@ const getProfileData = (profileId: string): ProfileData => {
   return storage.get<ProfileData>(`${STORAGE_KEYS.PROFILE_DATA_PREFIX}${profileId}`, {
     transactions: [],
     financedExpenses: [],
+    recurringIncomes: [],
+    locations: [],
     budgets: [],
   });
 };
@@ -115,6 +139,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   activeProfileId: 'personal',
   transactions: [],
   financedExpenses: [],
+  recurringIncomes: [],
+  locations: [],
   budgets: [],
   categories: DEFAULT_CATEGORIES,
   paymentAccounts: DEFAULT_PAYMENT_ACCOUNTS,
@@ -152,6 +178,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         activeProfileId: savedActiveId,
         transactions: activeData.transactions || [],
         financedExpenses: activeData.financedExpenses || [],
+        recurringIncomes: activeData.recurringIncomes || [],
+        locations: activeData.locations || [],
         budgets: activeData.budgets || [],
         categories: savedCategories,
         paymentAccounts: savedAccounts,
@@ -165,7 +193,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   switchProfile: (profileId: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets, profiles } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets, profiles } = get();
     if (activeProfileId === profileId) return;
     if (!profiles.some((p) => p.id === profileId)) return;
 
@@ -173,6 +201,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     saveActiveProfileData(activeProfileId, {
       transactions,
       financedExpenses,
+      recurringIncomes,
+      locations,
       budgets,
     });
 
@@ -184,17 +214,21 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       activeProfileId: profileId,
       transactions: newData.transactions || [],
       financedExpenses: newData.financedExpenses || [],
+      recurringIncomes: newData.recurringIncomes || [],
+      locations: newData.locations || [],
       budgets: newData.budgets || [],
     });
   },
 
   createProfile: (name: string, icon = 'User') => {
-    const { profiles, activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { profiles, activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
 
     // Save current profile data first
     saveActiveProfileData(activeProfileId, {
       transactions,
       financedExpenses,
+      recurringIncomes,
+      locations,
       budgets,
     });
 
@@ -209,7 +243,13 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     storage.set(STORAGE_KEYS.PROFILES, updatedProfiles);
 
     // Initialize new profile with zero empty state
-    const emptyData: ProfileData = { transactions: [], financedExpenses: [], budgets: [] };
+    const emptyData: ProfileData = {
+      transactions: [],
+      financedExpenses: [],
+      recurringIncomes: [],
+      locations: [],
+      budgets: [],
+    };
     saveActiveProfileData(newProfile.id, emptyData);
     storage.setString(STORAGE_KEYS.ACTIVE_PROFILE, newProfile.id);
 
@@ -218,6 +258,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       activeProfileId: newProfile.id,
       transactions: [],
       financedExpenses: [],
+      recurringIncomes: [],
+      locations: [],
       budgets: [],
     });
 
@@ -252,6 +294,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         activeProfileId: nextActiveId,
         transactions: nextData.transactions || [],
         financedExpenses: nextData.financedExpenses || [],
+        recurringIncomes: nextData.recurringIncomes || [],
+        locations: nextData.locations || [],
         budgets: nextData.budgets || [],
       });
     } else {
@@ -269,18 +313,20 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     };
 
     const updated = [newTx, ...get().transactions];
-    const { activeProfileId, financedExpenses, budgets } = get();
+    const { activeProfileId, financedExpenses, recurringIncomes, locations, budgets } = get();
     set({ transactions: updated });
     saveActiveProfileData(activeProfileId, {
       transactions: updated,
       financedExpenses,
+      recurringIncomes,
+      locations,
       budgets,
     });
     return newTx;
   },
 
   deleteTransaction: (id: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const target = transactions.find((t) => t.id === id);
     const updatedTx = transactions.filter((t) => t.id !== id);
 
@@ -301,21 +347,147 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       });
     }
 
-    set({ transactions: updatedTx, financedExpenses: updatedFinanced });
+    // If target was a recurring income record
+    let updatedRecurring = recurringIncomes;
+    if (target?.recurringIncomeId) {
+      updatedRecurring = recurringIncomes.filter((r) => r.id !== target.recurringIncomeId);
+    }
+
+    set({
+      transactions: updatedTx,
+      financedExpenses: updatedFinanced,
+      recurringIncomes: updatedRecurring,
+    });
     saveActiveProfileData(activeProfileId, {
       transactions: updatedTx,
       financedExpenses: updatedFinanced,
+      recurringIncomes: updatedRecurring,
+      locations,
       budgets,
     });
   },
 
   updateTransaction: (tx: Transaction) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const updated = transactions.map((t) => (t.id === tx.id ? tx : t));
     set({ transactions: updated });
     saveActiveProfileData(activeProfileId, {
       transactions: updated,
       financedExpenses,
+      recurringIncomes,
+      locations,
+      budgets,
+    });
+  },
+
+  addRecurringIncome: (recData) => {
+    const id = `rec-inc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const newRec: RecurringIncome = {
+      ...recData,
+      id,
+      createdAt: Date.now(),
+    };
+
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
+    const updatedRecurring = [newRec, ...recurringIncomes];
+    set({ recurringIncomes: updatedRecurring });
+    saveActiveProfileData(activeProfileId, {
+      transactions,
+      financedExpenses,
+      recurringIncomes: updatedRecurring,
+      locations,
+      budgets,
+    });
+
+    return newRec;
+  },
+
+  deleteRecurringIncome: (id: string) => {
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
+    const updatedRecurring = recurringIncomes.filter((r) => r.id !== id);
+    const updatedTx = transactions.filter((t) => t.recurringIncomeId !== id);
+
+    set({ recurringIncomes: updatedRecurring, transactions: updatedTx });
+    saveActiveProfileData(activeProfileId, {
+      transactions: updatedTx,
+      financedExpenses,
+      recurringIncomes: updatedRecurring,
+      locations,
+      budgets,
+    });
+  },
+
+  getProjectedTransactionsForMonth: (monthYear: string) => {
+    const { transactions, recurringIncomes } = get();
+    const [year, month] = monthYear.split('-').map(Number);
+
+    // 1. Concrete transactions in this month
+    const baseTx = transactions.filter((tx) => tx.date.startsWith(monthYear));
+
+    // 2. Projected recurring incomes that cover this month
+    const projected: Transaction[] = [];
+
+    for (const rec of recurringIncomes) {
+      // Check startMonth and endMonth
+      const isAfterStart = monthYear >= rec.startMonth;
+      const isBeforeEnd = rec.isIndefinite || !rec.endMonth || monthYear <= rec.endMonth;
+
+      if (isAfterStart && isBeforeEnd) {
+        // Check if there is already a concrete transaction generated/edited for this recurring income in this month
+        const alreadyExists = baseTx.some((t) => t.recurringIncomeId === rec.id);
+        if (!alreadyExists) {
+          const date = getProjectedDateForDay(year, month, rec.paymentDay);
+          projected.push({
+            id: `proj-${rec.id}-${monthYear}`,
+            type: 'income',
+            amount: rec.amount,
+            categoryId: rec.categoryId,
+            subcategoryId: rec.subcategoryId,
+            paymentAccountId: rec.paymentAccountId,
+            date,
+            note: rec.note || rec.title,
+            locationId: rec.locationId,
+            locationName: rec.locationName,
+            isRecurring: true,
+            recurringIncomeId: rec.id,
+            createdAt: rec.createdAt,
+          });
+        }
+      }
+    }
+
+    return [...baseTx, ...projected].sort((a, b) => b.date.localeCompare(a.date));
+  },
+
+  addLocation: (name: string, icon = 'MapPin', color = '#DC2626') => {
+    const id = `loc-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const newLoc: LocationTag = { id, name: name.trim(), icon, color };
+
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
+    const updatedLocs = [...locations, newLoc];
+
+    set({ locations: updatedLocs });
+    saveActiveProfileData(activeProfileId, {
+      transactions,
+      financedExpenses,
+      recurringIncomes,
+      locations: updatedLocs,
+      budgets,
+    });
+
+    return newLoc;
+  },
+
+  deleteLocation: (id: string) => {
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
+    const updatedLocs = locations.filter((l) => l.id !== id);
+
+    set({ locations: updatedLocs });
+    saveActiveProfileData(activeProfileId, {
+      transactions,
+      financedExpenses,
+      recurringIncomes,
+      locations: updatedLocs,
       budgets,
     });
   },
@@ -346,17 +518,21 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       categoryId: params.categoryId,
       subcategoryId: params.subcategoryId,
       paymentAccountId: params.paymentAccountId,
+      locationId: params.locationId,
+      locationName: params.locationName,
       notes: params.notes,
       createdAt: Date.now(),
       installments,
     };
 
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const updatedFinanced = [newFinanced, ...financedExpenses];
     set({ financedExpenses: updatedFinanced });
     saveActiveProfileData(activeProfileId, {
       transactions,
       financedExpenses: updatedFinanced,
+      recurringIncomes,
+      locations,
       budgets,
     });
 
@@ -364,7 +540,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   deleteFinancedExpense: (id: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const updatedFinanced = financedExpenses.filter((fe) => fe.id !== id);
     const updatedTx = transactions.filter((tx) => tx.financedExpenseId !== id);
 
@@ -372,12 +548,14 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     saveActiveProfileData(activeProfileId, {
       transactions: updatedTx,
       financedExpenses: updatedFinanced,
+      recurringIncomes,
+      locations,
       budgets,
     });
   },
 
   payInstallment: (installmentId: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     let targetFin: FinancedExpense | undefined;
     let targetInst: Installment | undefined;
 
@@ -403,6 +581,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         categoryId: targetFin.categoryId,
         subcategoryId: targetFin.subcategoryId,
         paymentAccountId: targetFin.paymentAccountId,
+        locationId: targetFin.locationId,
+        locationName: targetFin.locationName,
         date: getTodayString(),
         note: `${targetFin.title} (${targetInst.installmentNumber}/${targetInst.totalInstallments})`,
         isFinanced: true,
@@ -417,13 +597,15 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       saveActiveProfileData(activeProfileId, {
         transactions: updatedTx,
         financedExpenses: updatedFinanced,
+        recurringIncomes,
+        locations,
         budgets,
       });
     }
   },
 
   unpayInstallment: (installmentId: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     let targetFinId: string | undefined;
     let targetInstNumber: number | undefined;
 
@@ -451,9 +633,37 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
       saveActiveProfileData(activeProfileId, {
         transactions: updatedTx,
         financedExpenses: updatedFinanced,
+        recurringIncomes,
+        locations,
         budgets,
       });
     }
+  },
+
+  getCreditCardDebt: (monthYear?: string) => {
+    const { transactions, financedExpenses } = get();
+
+    // 1. Direct expenses charged to credit card
+    const ccTransactions = transactions.filter(
+      (tx) =>
+        tx.type === 'expense' &&
+        tx.paymentAccountId === 'acc-credit' &&
+        (!monthYear || tx.date.startsWith(monthYear))
+    );
+    const txCcTotal = ccTransactions.reduce((sum, tx) => sum + tx.amount, 0);
+
+    // 2. Unpaid installments on credit cards (or in the month)
+    let finCcTotal = 0;
+    for (const fe of financedExpenses) {
+      if (fe.paymentAccountId === 'acc-credit') {
+        const unpaid = fe.installments.filter(
+          (i) => !i.isPaid && (!monthYear || i.dueDate.startsWith(monthYear))
+        );
+        finCcTotal += unpaid.reduce((s, i) => s + i.amount, 0);
+      }
+    }
+
+    return Math.round((txCcTotal + finCcTotal) * 100) / 100;
   },
 
   addCategory: (categoryData) => {
@@ -486,7 +696,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
   },
 
   setBudget: (budgetData) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const existing = budgets.find(
       (b) => b.categoryId === budgetData.categoryId && b.monthYear === budgetData.monthYear
     );
@@ -508,17 +718,21 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     saveActiveProfileData(activeProfileId, {
       transactions,
       financedExpenses,
+      recurringIncomes,
+      locations,
       budgets: updated,
     });
   },
 
   deleteBudget: (id: string) => {
-    const { activeProfileId, transactions, financedExpenses, budgets } = get();
+    const { activeProfileId, transactions, financedExpenses, recurringIncomes, locations, budgets } = get();
     const updated = budgets.filter((b) => b.id !== id);
     set({ budgets: updated });
     saveActiveProfileData(activeProfileId, {
       transactions,
       financedExpenses,
+      recurringIncomes,
+      locations,
       budgets: updated,
     });
   },
@@ -571,6 +785,8 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
           const pData: ProfileData = parsed.profileData[p.id] || {
             transactions: [],
             financedExpenses: [],
+            recurringIncomes: [],
+            locations: [],
             budgets: [],
           };
           saveActiveProfileData(p.id, pData);
@@ -582,105 +798,87 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         storage.set(STORAGE_KEYS.CATEGORIES, importedCategories);
         storage.set(STORAGE_KEYS.ACCOUNTS, importedAccounts);
 
-        const activeData = getProfileData(importedActiveId);
+        const currentActiveData = getProfileData(importedActiveId);
+
         set({
           profiles: importedProfiles,
           activeProfileId: importedActiveId,
-          transactions: activeData.transactions || [],
-          financedExpenses: activeData.financedExpenses || [],
-          budgets: activeData.budgets || [],
+          transactions: currentActiveData.transactions || [],
+          financedExpenses: currentActiveData.financedExpenses || [],
+          recurringIncomes: currentActiveData.recurringIncomes || [],
+          locations: currentActiveData.locations || [],
+          budgets: currentActiveData.budgets || [],
           categories: importedCategories,
           paymentAccounts: importedAccounts,
           settings: importedSettings,
         });
 
-        return { success: true, message: 'Multi-profile backup restored successfully!' };
+        return { success: true, message: 'Snapshot restored successfully!' };
       }
 
-      // Support legacy v1 single-profile format
-      if (Array.isArray(parsed.transactions)) {
-        const defaultProf = DEFAULT_PROFILES[0];
-        const v1Data: ProfileData = {
-          transactions: parsed.transactions || [],
-          financedExpenses: parsed.financedExpenses || [],
-          budgets: parsed.budgets || [],
-        };
-        saveActiveProfileData(defaultProf.id, v1Data);
+      // Legacy v1 single profile fallback
+      const currentProfiles = get().profiles;
+      const activeId = get().activeProfileId;
+      const legacyData: ProfileData = {
+        transactions: parsed.transactions || [],
+        financedExpenses: parsed.financedExpenses || [],
+        recurringIncomes: [],
+        locations: [],
+        budgets: parsed.budgets || [],
+      };
+      saveActiveProfileData(activeId, legacyData);
 
-        const importedSettings: AppSettings = parsed.settings || DEFAULT_SETTINGS;
-        const importedCategories: Category[] = parsed.categories || DEFAULT_CATEGORIES;
-        const importedAccounts: PaymentAccount[] = parsed.paymentAccounts || DEFAULT_PAYMENT_ACCOUNTS;
+      set({
+        transactions: legacyData.transactions,
+        financedExpenses: legacyData.financedExpenses,
+        recurringIncomes: [],
+        locations: [],
+        budgets: legacyData.budgets,
+      });
 
-        storage.set(STORAGE_KEYS.PROFILES, DEFAULT_PROFILES);
-        storage.setString(STORAGE_KEYS.ACTIVE_PROFILE, defaultProf.id);
-        storage.set(STORAGE_KEYS.SETTINGS, importedSettings);
-        storage.set(STORAGE_KEYS.CATEGORIES, importedCategories);
-        storage.set(STORAGE_KEYS.ACCOUNTS, importedAccounts);
-
-        set({
-          profiles: DEFAULT_PROFILES,
-          activeProfileId: defaultProf.id,
-          transactions: v1Data.transactions,
-          financedExpenses: v1Data.financedExpenses,
-          budgets: v1Data.budgets,
-          categories: importedCategories,
-          paymentAccounts: importedAccounts,
-          settings: importedSettings,
-        });
-
-        return { success: true, message: 'Legacy backup restored successfully!' };
-      }
-
-      return { success: false, message: 'Unrecognized backup structure.' };
+      return { success: true, message: 'Legacy v1 snapshot restored to active profile!' };
     } catch (err: any) {
-      return { success: false, message: `Import error: ${err.message}` };
+      return { success: false, message: err?.message || 'Failed to parse backup snapshot.' };
     }
   },
 
   resetToDefaults: () => {
-    // True zero clean slate: wipe MMKV and initialize with zero transactions and empty profiles
-    storage.clearAll();
+    try {
+      storage.clearAll();
 
-    const cleanProfiles = [
-      {
-        id: 'personal',
-        name: 'Personal',
-        icon: 'User',
-        isDefault: true,
-        createdAt: Date.now(),
-      },
-    ];
+      const initialProfiles = DEFAULT_PROFILES;
+      const initialActiveId = 'personal';
 
-    const cleanSettings: AppSettings = {
-      currency: DEFAULT_SETTINGS.currency,
-      theme: 'light',
-      language: 'en',
-      hasCompletedOnboarding: false,
-      defaultPaymentAccountId: 'acc-credit',
-      soundEnabled: true,
-      hapticsEnabled: true,
-    };
+      storage.set(STORAGE_KEYS.PROFILES, initialProfiles);
+      storage.setString(STORAGE_KEYS.ACTIVE_PROFILE, initialActiveId);
+      storage.set(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+      storage.set(STORAGE_KEYS.CATEGORIES, DEFAULT_CATEGORIES);
+      storage.set(STORAGE_KEYS.ACCOUNTS, DEFAULT_PAYMENT_ACCOUNTS);
 
-    storage.set(STORAGE_KEYS.PROFILES, cleanProfiles);
-    storage.setString(STORAGE_KEYS.ACTIVE_PROFILE, 'personal');
-    storage.set(STORAGE_KEYS.SETTINGS, cleanSettings);
-    storage.set(STORAGE_KEYS.CATEGORIES, DEFAULT_CATEGORIES);
-    storage.set(STORAGE_KEYS.ACCOUNTS, DEFAULT_PAYMENT_ACCOUNTS);
-    saveActiveProfileData('personal', {
-      transactions: [],
-      financedExpenses: [],
-      budgets: [],
-    });
+      for (const p of initialProfiles) {
+        saveActiveProfileData(p.id, {
+          transactions: [],
+          financedExpenses: [],
+          recurringIncomes: [],
+          locations: [],
+          budgets: [],
+        });
+      }
 
-    set({
-      profiles: cleanProfiles,
-      activeProfileId: 'personal',
-      transactions: [],
-      financedExpenses: [],
-      budgets: [],
-      categories: DEFAULT_CATEGORIES,
-      paymentAccounts: DEFAULT_PAYMENT_ACCOUNTS,
-      settings: cleanSettings,
-    });
+      set({
+        profiles: initialProfiles,
+        activeProfileId: initialActiveId,
+        transactions: [],
+        financedExpenses: [],
+        recurringIncomes: [],
+        locations: [],
+        budgets: [],
+        categories: DEFAULT_CATEGORIES,
+        paymentAccounts: DEFAULT_PAYMENT_ACCOUNTS,
+        settings: DEFAULT_SETTINGS,
+      });
+    } catch (err) {
+      console.error('Failed to reset MMKV database:', err);
+    }
   },
 }));
