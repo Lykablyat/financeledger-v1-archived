@@ -1,3 +1,6 @@
+> [!WARNING]
+> **ARCHIVED / ABANDONED (v1):** This v1 React Native prototype is archived and no longer maintained. It has been superseded by the commercial **Finance Ledger v2** release. For v2 information and updates, visit [https://Lykablyat.github.io/ledger.dev](https://Lykablyat.github.io/ledger.dev).
+
 # Finance Ledger
 
 <p align="center">
