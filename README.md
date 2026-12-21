@@ -1,5 +1,5 @@
 > [!WARNING]
-> **ARCHIVED / ABANDONED (v1):** This v1 React Native prototype is archived and no longer maintained. It has been superseded by the commercial **Finance Ledger v2** release. For v2 information and updates, visit [https://Lykablyat.github.io/ledger.dev](https://Lykablyat.github.io/ledger.dev).
+> **ARCHIVED / ABANDONED (v1):** This v1 React Native prototype is archived and no longer maintained. It has been superseded by the commercial **Finance Ledger v2** release. For v2 information and updates, visit [https://byledger.github.io/ledger.dev](https://byledger.github.io/ledger.dev).
 
 # Finance Ledger
 
@@ -176,7 +176,7 @@ All application state is managed by `useFinanceStore` in `src/store/useFinanceSt
 #### Installation
 ```bash
 # Clone the repository
-git clone https://github.com/Lykablyat/financeledger.git
+git clone https://github.com/byLedger/financeledger-v1-archived.git
 cd financeledger
 
 # Install dependencies
